@@ -2,6 +2,8 @@
 
 A dark chat app with servers, text channels, profiles (banners, bios, pronouns, statuses, IDs), an owner role with server settings, a live member list, typing indicators, friend requests and DMs. It also has a built-in game, **Bloxro**: a blocky 3D multiplayer obstacle course with chat bubbles and a leaderboard.
 
+It also has **Sunday Night Misery** (`snm.js`), a rhythm battle game with story mode, freeplay, 10 original songs and server high scores. Songs are composed and played by code, so there are no audio files. Bloxro has unlockable cosmetics: hats, faces, shirts, back items, trails and pets.
+
 - `index.html` — the whole app in one file.
 - Opened on claude.ai as an artifact, it uses the artifact runtime for shared chat, presence, sign-in and uploads.
 - Opened as a website (GitHub Pages), `web-backend.js` stands in for the claude.ai runtime and saves everything to **Nostr**, a free public network of relays. There's no account or server to set up:
