@@ -27,3 +27,8 @@ Libraries are bundled in `vendor/` (three.js r128 and nostr-tools 2.26.1).
 
 - TALK WITH THE FROGS can be installed as an app (PWA): `manifest.webmanifest`, `sw.js` and `icons/`. In Chrome use the install icon in the address bar, or ⋮ → Cast, save and share → Install page as app.
 - `frogs.html` is a single-file copy (the backend and Nostr library are inlined) for downloading. After changing the app, rebuild it with `python3 tools/build_single.py`.
+
+## Owner and co-owners
+
+- The owner can make someone a **Co-owner** from their profile card, or in Settings → Server settings → Roles. Co-owners get the owner's powers in chat and in the games, but they can't ban the owner or pick other co-owners.
+- In Block Pond, Fruit Tides and Last Frog Hopping, the owner and co-owners have a **👑 Owner** button (or press O) with powers for themselves, one player or everyone.
