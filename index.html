@@ -15,6 +15,13 @@
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#1e1f24);--side:light-dark(#f1f1f4,#17181c);--rail:light-dark(#e2e3e8,#0f1013);--ink:light-dark(#1b1c20,#ececf1);--mute:light-dark(#5c5e66,#9b9da7);--hov:light-dark(#e6e6ec,#25262c);--line:light-dark(#dcdde3,#2a2b31);--in:light-dark(#ebebf0,#2a2b31);--acc:#ff5a4e;--teal:#22a898;--blox:#2f7bff}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+/* phones: tapping fast must never zoom. Games also block pinch, unless the page is already zoomed in, so you can always get back out. */
+:where(*){touch-action:manipulation}
+:where(#game,#game *,#snm,#snm *,#arc,#arc *){touch-action:pan-x pan-y}
+html.zoomed :is(#game,#snm,#arc),html.zoomed :is(#game,#snm,#arc) *{touch-action:pinch-zoom!important}
+#game,#snm,#arc{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+:is(#game,#snm,#arc) input{-webkit-user-select:text;user-select:text}
+@media (pointer:coarse){input,select,textarea{font-size:16px!important}}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow:hidden}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
@@ -572,17 +579,23 @@ html{overflow:hidden}
 <script src="vendor/nostr.bundle.js?v=2.26.1"></script>
 <script src="vendor/pq.min.js?v=0.8.0"></script>
 <script src="web-backend.js?v=3.4.0"></script>
-<script src="snm.js?v=4.0.0"></script>
-<script src="arcade.js?v=4.0.0"></script>
-<script src="pond.js?v=4.0.0"></script>
-<script src="tides.js?v=4.0.0"></script>
-<script src="hop.js?v=4.0.0"></script>
+<script src="snm.js?v=4.0.1"></script>
+<script src="arcade.js?v=4.0.1"></script>
+<script src="pond.js?v=4.0.1"></script>
+<script src="tides.js?v=4.0.1"></script>
+<script src="hop.js?v=4.0.1"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem('twf:'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('twf:'+k,JSON.stringify(v))}catch(e){}}};
-const VERSION='4.0.0';
+const VERSION='4.0.1';
+/* no zooming while playing (iPhones ignore the page's own zoom limit) */
+(()=>{const vv=window.visualViewport,zoomed=()=>!!vv&&vv.scale>1.03,play=e=>!zoomed()&&e.target.closest&&e.target.closest('#game,#snm,#arc'),stop=e=>{if(play(e)&&e.cancelable)e.preventDefault()};
+  for(const t of ['gesturestart','gesturechange','dblclick'])document.addEventListener(t,stop,{passive:false});
+  document.addEventListener('touchmove',e=>{if(e.touches.length>1)stop(e)},{passive:false});
+  let lastUp=0;document.addEventListener('touchend',e=>{const n=Date.now(),fast=n-lastUp<400;lastUp=n;if(fast&&(e.target.closest('[data-b],#jump')||!e.target.closest('button,a,input,label,select,textarea,[role=button]')))stop(e)},{passive:false});
+  if(vv){const f=()=>document.documentElement.classList.toggle('zoomed',zoomed());vv.addEventListener('resize',f);f()}})();
 const THEMES=[['dark','🌙 Dark'],['light','☀️ Light'],['system','💻 Match device']];
 function applyTheme(t){t=t||LS.get('theme','dark');if(t==='system')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=t}
 applyTheme();
