@@ -8843,16 +8843,18 @@ const SONGS = [
   { id:'dread',   name:'Dread',          week:3, bpm:126, key:50, scale:'dark',  prog:[0,1,0,5], sp:1.2, lv:2,  opp:'monday', stage:'void',    beat:'trap',  seed:83, form:'IOPOPOPBOPOPDDE' },
   { id:'1159',    name:'11:59 PM',       week:3, bpm:144, key:52, scale:'dark',  prog:[0,5,1,4], sp:1.3, lv:3,  opp:'monday', stage:'void',    beat:'house', seed:97, form:'IOPOPOPBOPOPOPDDE' },
   { id:'monday',  name:'NO SCHOOL MONDAY',week:3, bpm:160, key:49, scale:'dark',  prog:[0,1,5,6], sp:1.4, lv:3,  opp:'monday', stage:'void',    beat:'dnb',   seed:109,form:'IOPOPOPBOPOPOPDDDDE' },
-  { id:'detention',name:'DETENTION MONDAY',week:4,bpm:190, key:47, scale:'dark',  prog:[0,1,6,5], sp:1.5, lv:3,  opp:'detention',stage:'void', beat:'dnb',   seed:666,form:'IOPOPOPBOPOPDDDDDE', doom:1 }   // doom: nobody can beat this one
+  { id:'detention',name:'DETENTION MONDAY',week:4,bpm:300, key:47, scale:'dark',  prog:[0,1,6,5], sp:1.5, lv:3,  opp:'detention',stage:'void', beat:'dnb',   seed:666,form:'IOPOPOPBOPOPDDDDDE', doom:1 }   // doom: nobody can beat this one. It loops for 50 hours while the arrows speed up to 1,000,000x
 ];
 const MENU = { id:'menu', bpm:96, key:57, scale:'minor', prog:[0,5,3,4], lv:0, beat:'pop', seed:5, form:'BBBB', menu:1 };
+const DOOM_LEN = 50 * 3600, DOOM_FAST = 1e6, DOOM_RAMP = 10;   // seconds, times faster, seconds to get there
+const hms = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
 const songById = id => SONGS.find(s => s.id === id);
 const WEEKS = [
   { n:0, name:'Practice', tag:'Lily shows you how to sing', songs:['warmup'], opp:'lily' },
   { n:1, name:'Snooze', tag:'Your alarm clock has had enough', songs:['snooze','fivemore','wakeup'], opp:'snooze' },
   { n:2, name:'Homework', tag:'You forgot. Paige did not.', songs:['due','essay','nighter'], opp:'paige' },
   { n:3, name:'No School Monday', tag:'It was always coming', songs:['dread','1159','monday'], opp:'monday' },
-  { n:4, name:'Detention Monday', tag:'I M P O S S I B L E', songs:['detention'], opp:'detention' }
+  { n:4, name:'Detention Monday', tag:'I M P O S S I B L E. Also it’s 50 hours long.', songs:['detention'], opp:'detention' }
 ];
 const TALK = {
   warmup:[['lily','Hey Croak! Sunday’s not over yet. Sing with me?'],['lily','When an arrow lands on the shapes, hit that direction. Copy what I sing!'],['croak','Ribbit.']],
@@ -8865,7 +8867,7 @@ const TALK = {
   dread:[['monday','…'],['lily','Croak? Why did all the lights go out?'],['monday','I come every week. Nobody has ever stopped me.']],
   '1159':[['monday','One minute left.'],['monday','Watch out for my marks. Touch the red X’s and you belong to me.']],
   monday:[['croak','RIBBIT.'],['monday','Then sing, little frog. Sing until midnight.']],
-  detention:[['detention','SO. YOU THOUGHT THERE WAS NO SCHOOL.'],['lily','Croak… he’s on FIRE. Why is he on fire?!'],['detention','You have detention. Forever. NOBODY has ever left.'],['croak','…ribbit.']]
+  detention:[['detention','SO. YOU THOUGHT THERE WAS NO SCHOOL.'],['lily','Croak… he’s on FIRE. Why is he on fire?!'],['detention','You have detention. Forever. NOBODY has ever left.'],['detention','THIS SONG IS 50 HOURS LONG. AND IT GETS 1,000,000 TIMES FASTER.'],['croak','…ribbit.']]
 };
 const NAMES = { croak:'Croak', lily:'Lily', snooze:'Snooze', paige:'Paige', monday:'No School Monday', detention:'DETENTION MONDAY' };
 
@@ -9188,16 +9190,18 @@ window.makeSNM = function(host){
   /* ---- playing ---- */
   function play(id, diff, story){
     const song = songById(id), notes = chart(song, diff), beat = 60 / song.bpm;
-    P = { song, diff, story, beat, notes, lanes:[0,1,2,3].map(l => notes.filter(n => n.who === 1 && n.lane === l)), opp:notes.filter(n => n.who === 0), oi:0, pos:-beat * 5, hp:1, showHp:1, score:0, combo:0, best:0, cnt:[0,0,0,0], miss:0, earned:0, total:0, holds:[null,null,null,null], glow:[0,0,0,0,0,0,0,0], pops:[], sparks:[], lastBeat:-99, paused:false, over:false, bot:opts.bot, counted:-1, flash:0 };
+    P = { song, diff, story, beat, notes, lanes:[0,1,2,3].map(l => notes.filter(n => n.who === 1 && n.lane === l)), opp:notes.filter(n => n.who === 0), oi:0, pos:-beat * 5, hp:1, showHp:1, score:0, combo:0, best:0, cnt:[0,0,0,0], miss:0, earned:0, total:0, holds:[null,null,null,null], glow:[0,0,0,0,0,0,0,0], pops:[], sparks:[], lastBeat:-99, paused:false, over:false, bot:opts.bot, counted:-1, flash:0, laps:0 };
     P.speed = song.sp * (diff === 'e' ? .85 : diff === 'h' ? 1.2 : 1) * opts.speed;
     setActors(song.opp, song.id === 'warmup'); cam.x = 0; down.fill(0);
-    startMusic(song, beat * 5, false); show('', ''); pauseBtn.classList.remove('hide'); ahh.classList.toggle('hide', !(song.doom && host.owner && host.owner())); setGod(false); document.activeElement && document.activeElement.blur && document.activeElement.blur();
+    startMusic(song, beat * 5, !!song.doom); show('', ''); pauseBtn.classList.remove('hide'); ahh.classList.toggle('hide', !(song.doom && host.owner && host.owner())); setGod(false); document.activeElement && document.activeElement.blur && document.activeElement.blur();
   }
   // the owner's secret "ahhh" button (only on DETENTION MONDAY): you can't lose while it's on
   function setGod(v){ P.god = v; if (v) { P.used = 1; P.hp = 2; } ahh.setAttribute('aria-pressed', v); ahh.textContent = v ? 'AHHHH!!' : 'ahhh'; ahhPos(); }
   function ahhPos(){ ahh.style.bottom = Math.round((padH() + (tall ? 165 : 0)) / H * root.clientHeight) + 10 + 'px'; }   // sits just above the big buttons
   ahh.onclick = () => { ahh.blur(); if (!P || P.over || P.paused || !P.song.doom || !host.owner()) return; setGod(!P.god); if (P.god) { const v = ac.createGain(); v.gain.value = opts.vol * .7; v.connect(ac.destination); voice(ac, v, ac.currentTime + .01, 76, .9, 'croak', 2); setTimeout(() => v.disconnect(), 1500); } };
   function setActors(opp, solo){ actors = { opp:mkActor(opp, -330, FLOOR + 10, opp === 'monday' ? 1.05 : opp === 'detention' ? 1.12 : 1.15, false), me:mkActor('croak', 330, FLOOR + 10, 1.15, true), gf:solo ? null : mkActor('lily', 0, FLOOR - 146, .82, false) }; }
+  const doomT = () => P.laps * compose(P.song).end + P.pos, doomX = () => P.song.doom ? Math.pow(DOOM_FAST, Math.max(0, Math.min(1, doomT() / DOOM_RAMP))) : 1;
+  function newLap(raw){ P.laps++; P.pos = raw; P.oi = 0; P.lastBeat = -99; P.holds.fill(null); for (const n of P.notes) n.hit = n.done = n.until = 0; }   // the 50 hour song starts over
   const songNow = () => P.pos + (performance.now() - lastF) / 1000;
   function judge(n, late){
     const d = Math.abs(late), j = JUDGE.findIndex(x => d <= x[0]), J = JUDGE[j < 0 ? 3 : j];
@@ -9206,7 +9210,7 @@ window.makeSNM = function(host){
     if (mus) mus.bus.me.gain.setTargetAtTime(.55, ac.currentTime, .005); actorSing(actors.me, n.lane, clock, n.len);
     if (n.len) P.holds[n.lane] = n; else n.done = 1; checkDead();
   }
-  function miss(lane, dmg = .075, ghost){ P.combo = 0; if (!ghost) { P.miss++; P.total++; } P.score = Math.max(0, P.score - 10); P.hp = Math.max(0, P.hp - dmg); if (mus) mus.bus.me.gain.setTargetAtTime(0, ac.currentTime, .005); actorSing(actors.me, lane, clock, .1, true); if (clock - (P.missT || -9) > .09) { P.missT = clock; blip('miss'); } P.pops.push({ t:0, txt:ghost ? 'OOPS' : 'MISS', col:'#c9ced6', combo:0 }); if (P.pops.length > 4) P.pops.shift(); checkDead(); }
+  function miss(lane, dmg = .075, ghost){ P.combo = 0; if (!ghost) { P.miss++; P.total++; } P.score = Math.max(0, P.score - 10); P.hp = Math.max(0, P.hp - dmg); if (mus) mus.bus.me.gain.setTargetAtTime(0, ac.currentTime, .005); actorSing(actors.me, lane, clock, .1, true); if (clock - (P.missT || -9) > (P.god ? .6 : .09)) { P.missT = clock; blip('miss'); } P.pops.push({ t:0, txt:ghost ? 'OOPS' : 'MISS', col:'#c9ced6', combo:0 }); if (P.pops.length > 4) P.pops.shift(); checkDead(); }
   function spark(l){ for (let i = 0; i < 7; i++) { const a = Math.random() * TAU; P.sparks.push({ l, x:0, y:0, vx:Math.cos(a) * 260, vy:Math.sin(a) * 260, t:0 }); } if (P.sparks.length > 80) P.sparks.splice(0, 20); }
   function press(l, bot){
     if (!P || P.paused || P.over || down[l]) return; down[l] = 1; if (P.bot && !bot) return;
@@ -9220,11 +9224,11 @@ window.makeSNM = function(host){
     if (n.t + n.len - songNow() > .14) { n.drop = 1; P.combo = 0; P.hp = Math.max(0, P.hp - .04); if (mus) mus.bus.me.gain.setTargetAtTime(0, ac.currentTime, .01); checkDead(); } }
   function checkDead(){ if (P && P.god) P.hp = 2; if (P && P.hp <= 0 && !P.over) { P.over = true; stopMusic(); pauseBtn.classList.add('hide'); blip('die'); P.deadT = clock; const at = P; setTimeout(() => { if (on && P === at) deadScreen(); }, 1100); } }
   function tickSong(dt){
-    if (P.paused || P.over) return; const raw = rawPos(); P.pos += dt; const err = raw - P.pos; if (Math.abs(err) > .05) P.pos = raw; else P.pos += err * .12;
+    if (P.paused || P.over) return; const raw = rawPos(); if (P.song.doom && raw < P.pos - mus.end / 2) newLap(raw); else P.pos += dt; const err = raw - P.pos; if (Math.abs(err) > .05) P.pos = raw; else P.pos += err * .12;
     const t = P.pos - opts.offset / 1000, b = Math.floor(P.pos / P.beat);
     if (b !== P.lastBeat) { P.lastBeat = b; cam.bump = b % 4 === 0 ? 1 : .35; if (b >= -4 && b < 0 && P.counted < b + 4) { P.counted = b + 4; blip(b === -1 ? 'go' : 'count'); P.count = { txt:['3', '2', '1', 'CROAK!'][b + 4], t:0 }; } }
     while (P.oi < P.opp.length && P.opp[P.oi].t <= P.pos) { const n = P.opp[P.oi++]; n.hit = n.done = 1; n.until = n.t + n.len; actorSing(actors.opp, n.lane, clock, n.len); P.glow[n.lane] = Math.max(.15, n.len); if (P.song.week === 3 && P.hp > .35) P.hp -= .008; }
-    if (P.song.doom && P.pos > 0) { const late = P.pos / mus.end - .8; P.hp = Math.max(0, P.hp - dt * (.06 + Math.max(0, late) * 16)); if (late > 0 && !P.bell) { P.bell = 1; P.count = { txt:'NO EXIT', t:0 }; } }   // the last bell: even perfect play drains out
+    if (P.song.doom && doomT() > 0) { const late = doomT() - 30; P.hp = Math.max(0, P.hp - dt * (.06 + Math.max(0, Math.min(10, late)) * .8)); if (late > 0 && !P.bell) { P.bell = 1; P.count = { txt:'NO EXIT', t:0 }; } }   // the last bell: even perfect play drains out
     if (P.god) P.hp = 2; else if (P.song.doom) { checkDead(); if (P.over) return; }
     for (let l = 0; l < 4; l++) {
       for (const n of P.lanes[l]) { if (n.t > t + .02) break; if (n.hit || n.done) continue;
@@ -9232,10 +9236,10 @@ window.makeSNM = function(host){
         if (n.t < t - WINDOW) { n.done = 1; if (!n.bad) miss(l); } }
       const n = P.holds[l]; if (n) { P.score += dt * 250; P.hp = Math.min(2, P.hp + dt * .07); P.glow[4 + l] = .1; actors.me.until = clock + .15; if (t >= n.t + n.len) { n.done = 1; P.holds[l] = null; if (P.bot) down[l] = 0; } }
     }
-    if (!P.over && P.pos > mus.end - P.beat * 4) finish();
+    if (!P.over && (P.song.doom ? doomT() >= DOOM_LEN : P.pos > mus.end - P.beat * 4)) finish();
   }
   function finish(){
-    const p = P; P.over = true; pauseBtn.classList.add('hide'); const acc = p.total ? p.earned / p.total : 0, sc = Math.round(p.score), key = p.song.id + '-' + p.diff, rank = rankOf(acc, p.miss); let isBest = false, unlocked = '';
+    const p = P; P.over = true; if (p.song.doom) stopMusic(); pauseBtn.classList.add('hide'); const acc = p.total ? p.earned / p.total : 0, sc = Math.round(p.score), key = p.song.id + '-' + p.diff, rank = rankOf(acc, p.miss); let isBest = false, unlocked = '';
     if (!p.bot && !p.used) { if (sc > (save.s[key] || 0)) { isBest = true; save.s[key] = sc; save.r[key] = rank + (p.miss || !p.total ? '' : ' FC'); } }
     if (p.story) { p.story.score += sc; p.story.miss += p.miss; p.story.i++; if (p.bot) p.story.bot = 1;
       if (p.story.i >= p.story.w.songs.length && !p.story.bot && !save.w.includes(p.story.w.n)) { save.w.push(p.story.w.n); unlocked = p.story.w.n === 4 ? 'You left detention. That’s not supposed to happen.' : p.story.w.n === 3 ? 'There’s no school tomorrow! …Wait. Who’s that?' : p.story.w.n === 0 ? '' : 'New week unlocked!'; } }
@@ -9267,13 +9271,14 @@ window.makeSNM = function(host){
     g.restore();
   }
   function drawPlay(dt, H, full){
-    const t = P.pos, dn = opts.down, sy = dn ? H - 104 : tall ? 150 : 96, dir = dn ? -1 : 1, pps = 560 * P.speed, sz = tall ? 132 : mid() ? 116 : 104, m = mid();
+    const t = P.pos, dn = opts.down, sy = dn ? H - 104 : tall ? 150 : 96, dir = dn ? -1 : 1, fast = doomX(), pps = 560 * P.speed * fast, sz = tall ? 132 : mid() ? 116 : 104, m = mid();
     g.fillStyle = '#0006'; if (m) g.fillRect(laneX(1, 0) - 74, 0, laneX(1, 3) - laneX(1, 0) + 148, H);
+    if (fast > 30) for (let who = m ? 1 : 0; who < 2; who++) for (let l = 0; l < 4; l++) { g.fillStyle = NOTE_COL[l]; g.globalAlpha = Math.min(.34, Math.log10(fast) * .057); for (let i = -2; i < 3; i++) g.fillRect(laneX(who, l) + i * 19 - 3 + Math.sin(clock * 2 + i * 2 + l) * 4, dn ? 0 : sy, i % 2 ? 4 : 8, dn ? sy : H - sy); g.globalAlpha = 1; }   // too fast to see: steady streaks
     if (touch && !opts.pad) for (let l = 0; l < 4; l++) if (down[l]) { g.fillStyle = NOTE_COL[l] + '33'; g.fillRect(W / 4 * l, 0, W / 4, H); }
     for (let who = 0; who < 2; who++) { if (!who && m) continue; for (let l = 0; l < 4; l++) { const i = who * 4 + l; P.glow[i] = Math.max(0, P.glow[i] - dt); const k = P.glow[i] > 0 ? 'glow' : who && down[l] ? 'press' : 'idle', s = sz * (k === 'press' ? .92 : k === 'glow' ? 1.08 : 1); g.drawImage(sprite(k, l), laneX(who, l) - s / 2, sy - s / 2, s, s); } }
     for (const n of P.notes) { const y = sy + dir * (n.t - t) * pps; if (n.t - t > H / pps + .2) break; if (!n.who && m) continue; const held = n.who ? P.holds[n.lane] === n : n.hit && t < n.t + n.len; if ((n.done && !n.drop && !held && !(n.who && !n.hit)) || (n.hit && !held && !n.drop)) continue; if (t - n.t - n.len > .5) continue;
       const x = laneX(n.who, n.lane); g.globalAlpha = n.done && !held ? .35 : 1;
-      if (n.len) { const y0 = held ? sy : y, y1 = sy + dir * (n.t + n.len - t) * pps; if (held ? n.t + n.len > t : true) { g.lineCap = 'round'; for (const [w, c] of [[sz * .36, '#14101f'], [sz * .24, NOTE_COL[n.lane]]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y1); g.stroke(); } } }
+      if (n.len) { const y0 = held ? sy : y, y1 = Math.max(-900, Math.min(H + 900, sy + dir * (n.t + n.len - t) * pps)); if (held ? n.t + n.len > t : true) { g.lineCap = 'round'; for (const [w, c] of [[sz * .36, '#14101f'], [sz * .24, NOTE_COL[n.lane]]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y1); g.stroke(); } } }
       if (!n.hit) g.drawImage(sprite(n.bad ? 'bad' : 'note', n.lane), x - sz / 2, y - sz / 2, sz, sz); g.globalAlpha = 1; }
     for (const s of P.sparks) { s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; g.globalAlpha = Math.max(0, 1 - s.t / .35); g.fillStyle = NOTE_COL[s.l]; g.beginPath(); g.arc(laneX(1, s.l) + s.x, sy + s.y, 8 * (1 - s.t / .4), 0, TAU); if (s.t < .35) g.fill(); } P.sparks = P.sparks.filter(s => s.t < .35); g.globalAlpha = 1;
     // health bar
@@ -9282,7 +9287,7 @@ window.makeSNM = function(host){
     const ib = 1 + cam.bump * .12; headIcon(g, P.song.opp, cut - 42, by + 10, .42 * ib, P.showHp > 1.6); headIcon(g, 'croak', cut + 42, by + 12, .42 * ib, P.showHp < .4, true);
     const acc = P.total ? (P.earned / P.total * 100).toFixed(1) + '%' : '-'; label((P.god ? 'AHHH   ' : P.bot ? 'BOT PLAY   ' : '') + 'Score ' + Math.round(P.score).toLocaleString() + '   Misses ' + P.miss + '   ' + acc, W / 2, by + 62, tall ? 24 : 21, '#fff');
     // song progress
-    const pr = Math.max(0, Math.min(1, t / (mus ? mus.end : 1))); rr(g, W / 2 - 150, dn ? H - 34 : 14, 300, 12, 6, '#000a', 0); g.fillStyle = '#fff'; g.fillRect(W / 2 - 148, dn ? H - 32 : 16, 296 * pr, 8); label(P.song.name, W / 2, dn ? H - 44 : 48, 18, '#fff');
+    const pr = Math.max(0, Math.min(1, P.song.doom ? doomT() / DOOM_LEN : t / (mus ? mus.end : 1))); rr(g, W / 2 - 150, dn ? H - 34 : 14, 300, 12, 6, '#000a', 0); g.fillStyle = '#fff'; g.fillRect(W / 2 - 148, dn ? H - 32 : 16, 296 * pr, 8); label(P.song.doom ? hms(DOOM_LEN - Math.max(0, doomT())) + ' left · ' + Math.round(fast).toLocaleString() + 'x speed' : P.song.name, W / 2, dn ? H - 44 : 48, P.song.doom ? 20 : 18, '#fff');
     // judgement pop
     const last = P.pops[P.pops.length - 1]; for (const p of P.pops) p.t += dt; if (last && last.t < .6) { const k = Math.min(1, last.t / .08), px = m ? W / 2 : W / 2, py = H * .42 - last.t * 34; g.globalAlpha = Math.min(1, (.6 - last.t) * 5); g.save(); g.translate(px, py); g.scale(1.3 - k * .3, 1.3 - k * .3); label(last.txt, 0, 0, 50, last.col, 11); if (last.combo > 4) label(String(last.combo), 0, 44, 34, '#fff', 9); g.restore(); g.globalAlpha = 1; }
     if (P.count) { P.count.t += dt; const k = P.count.t / P.beat; if (k < 1) { g.save(); g.globalAlpha = 1 - k * k; g.translate(W / 2, H / 2); g.scale(1.5 - k * .5, 1.5 - k * .5); label(P.count.txt, 0, 30, 110, '#fff', 20); g.restore(); } }
@@ -9303,7 +9308,7 @@ window.makeSNM = function(host){
   function storyScreen(){ show('story', `<header><button class="bk" data-a="back">← Back</button><h2>Story mode</h2></header>${diffRow()}<div class="weeks">${WEEKS.map(w => { const o = weekOpen(w.n); return `<button class="wk w${w.n}" data-a="week" data-v="${w.n}" ${o ? '' : 'disabled'} ${w.n === 1 ? 'data-auto' : ''}><small>${w.n ? 'Week ' + w.n : 'Start here'}${save.w.includes(w.n) ? ' ✓ beaten' : ''}</small><b>${o ? w.name : '???'}</b><span>${o ? w.tag : 'Beat week ' + (w.n - 1) + ' to unlock'}</span><em>${o ? w.songs.map(s => songById(s).name).join(' · ') : ''}</em></button>`; }).join('')}</div>`, titleScreen); }
   let pick = 'snooze';
   function freeScreen(){ const key = pick + '-' + opts.diff, s = songById(pick), rows = host.board(key).slice(0, 6);
-    show('free', `<header><button class="bk" data-a="back">← Back</button><h2>Freeplay</h2></header><div class="fp"><div class="list">${SONGS.map(x => `<button data-a="pick" data-v="${x.id}" aria-pressed="${x.id === pick}" ${x.id === pick ? 'data-auto' : ''}><b>${h(x.name)}</b><small>${NAMES[x.opp]} · ${x.bpm} BPM</small></button>`).join('')}</div><div class="info"><h3>${h(s.name)}</h3>${diffRow()}<p class="bestline">Your best <b>${(save.s[key] || 0).toLocaleString()}</b> ${save.r[key] ? `<i>${h(save.r[key])}</i>` : ''}</p><button class="mi go" data-a="playfree">Play</button><h4>Server high scores</h4><ol>${rows.length ? rows.map(r => `<li class="${r.you ? 'you' : ''}"><span>${h(r.name)}</span><b>${r.score.toLocaleString()}</b></li>`).join('') : '<li class="none">Nobody has a score yet. Be first!</li>'}</ol></div></div>`, titleScreen); }
+    show('free', `<header><button class="bk" data-a="back">← Back</button><h2>Freeplay</h2></header><div class="fp"><div class="list">${SONGS.map(x => `<button data-a="pick" data-v="${x.id}" aria-pressed="${x.id === pick}" ${x.id === pick ? 'data-auto' : ''}><b>${h(x.name)}</b><small>${x.doom ? '50 hours' : NAMES[x.opp]} · ${(x.bpm * (x.doom ? DOOM_FAST : 1)).toLocaleString()} BPM</small></button>`).join('')}</div><div class="info"><h3>${h(s.name)}</h3>${diffRow()}<p class="bestline">Your best <b>${(save.s[key] || 0).toLocaleString()}</b> ${save.r[key] ? `<i>${h(save.r[key])}</i>` : ''}</p><button class="mi go" data-a="playfree">Play</button><h4>Server high scores</h4><ol>${rows.length ? rows.map(r => `<li class="${r.you ? 'you' : ''}"><span>${h(r.name)}</span><b>${r.score.toLocaleString()}</b></li>`).join('') : '<li class="none">Nobody has a score yet. Be first!</li>'}</ol></div></div>`, titleScreen); }
   function optScreen(from){ const P0 = from || titleScreen, tog = (k, l, d) => `<button class="tg" data-a="tog" data-v="${k}" aria-pressed="${!!opts[k]}"><span><b>${l}</b><small>${d}</small></span><i></i></button>`, sl = (k, l, min, max, step, f) => `<label class="sl"><span><b>${l}</b><output>${f(opts[k])}</output></span><input type="range" data-o="${k}" min="${min}" max="${max}" step="${step}" value="${opts[k]}"></label>`;
     show('opts', `<header><button class="bk" data-a="back">← Back</button><h2>Options</h2></header><div class="keys"><p>Your keys. Pick one, then press a new key. Arrow keys always work too.</p><div>${opts.keys.map((k, i) => `<button class="kb" data-a="bind" data-v="${i}" style="--c:${NOTE_COL[i]}"><small>${['Left','Down','Up','Right'][i]}</small><b>${h(keyName(k))}</b></button>`).join('')}</div><div>${btn('preset', 'Use WASD', 'data-v="KeyA,KeyS,KeyW,KeyD"')}${btn('preset', 'Use DFJK', 'data-v="KeyD,KeyF,KeyJ,KeyK"')}</div></div>${sl('vol', 'Volume', 0, 1, .05, v => Math.round(v * 100) + '%')}${sl('speed', 'Arrow speed', .6, 2, .1, v => (+v).toFixed(1) + 'x')}${sl('offset', 'Timing offset (raise it if you always hit late)', -200, 200, 5, v => v + ' ms')}${tog('pad', 'Big arrow buttons', 'Four big buttons at the bottom to tap or click')}${tog('down', 'Downscroll', 'Arrows fall down instead of going up')}${tog('mid', 'Middle scroll', 'Put your arrows in the middle')}${tog('ghost', 'Ghost tapping', 'Pressing when there’s no arrow doesn’t hurt you')}${tog('flash', 'Flashing effects', 'Turn off if flashes bother you')}${tog('bot', 'Bot play', 'The game plays itself. Scores don’t save.')}`, P0); optScreen.from = from; }
   function howScreen(){ show('how', `<header><button class="bk" data-a="back">← Back</button><h2>How to play</h2></header><ul><li>Hit an arrow <b>right when it lands</b> on the matching shape at the edge.</li><li>Use <b>${opts.keys.map(k => h(keyName(k))).join(' ')}</b> or the <b>arrow keys</b>. On a phone or tablet, tap the <b>big arrow buttons</b> at the bottom. (On a computer you can turn them on in Options and click them.)</li><li>Arrows with a <b>tail</b>: hold until the tail ends.</li><li>The bar at the edge is your health. If it’s all the other singer’s color, you lose.</li><li><b>Red X’s</b> in Week 3 are traps. Don’t press them!</li><li>Press <b>Enter</b> or <b>Esc</b> to pause.</li></ul>${btn('week0', 'Play the practice song', 'data-auto')}`, titleScreen); }
@@ -9311,7 +9316,7 @@ window.makeSNM = function(host){
     const next = () => { if (i >= lines.length) return then(); const [w, t] = lines[i++]; actorSing(w === 'croak' ? actors.me : w === s.opp ? actors.opp : actors.gf || actors.opp, 3, clock, .7); show('talk', `<div class="say"><b style="background:${CH[w].col}">${NAMES[w]}</b><p>${t}</p><div>${btn('next', i >= lines.length ? 'Sing!' : 'Next', 'data-auto')}${btn('skip', 'Skip')}</div></div>`, storyScreen); }; talk.next = next; talk.then = then; next(); }
   function storyGo(){ const st = week, id = st.w.songs[st.i]; talk(id, () => play(id, st.diff, st)); }
   function pauseScreen(){ show('pause', `<h2>Paused</h2><p>${h(P.song.name)} · ${DIFFS.find(d => d[0] === P.diff)[1]}</p><nav>${btn('resume', 'Resume', 'data-auto')}${btn('retry', 'Restart song')}${btn('leave', 'Quit to menu')}</nav>`, () => pause(false)); }
-  function deadScreen(){ const s = P.song; show('dead', `<h2>${s.doom ? 'DETENTION. FOREVER.' : s.opp === 'monday' ? 'NO SCHOOL MONDAY WON' : 'YOU CROAKED'}</h2><p>${s.doom ? 'Told you. I M P O S S I B L E. You made it ' + Math.round(Math.max(0, P.pos) / compose(s).end * 100) + '% of the way.' : s.opp === 'monday' ? 'See you at 7 AM.' : 'Shake it off. You were ' + Math.round(Math.max(0, P.pos) / compose(s).end * 100) + '% through ' + h(s.name) + '.'}</p><nav>${btn('retry', 'Try again', 'data-auto')}${btn('leave', 'Quit to menu')}</nav>`, leave); }
+  function deadScreen(){ const s = P.song; show('dead', `<h2>${s.doom ? 'DETENTION. FOREVER.' : s.opp === 'monday' ? 'NO SCHOOL MONDAY WON' : 'YOU CROAKED'}</h2><p>${s.doom ? 'Told you. I M P O S S I B L E. You lasted ' + Math.floor(Math.max(0, doomT())) + ' seconds. Only ' + hms(DOOM_LEN - doomT()) + ' to go.' : s.opp === 'monday' ? 'See you at 7 AM.' : 'Shake it off. You were ' + Math.round(Math.max(0, P.pos) / compose(s).end * 100) + '% through ' + h(s.name) + '.'}</p><nav>${btn('retry', 'Try again', 'data-auto')}${btn('leave', 'Quit to menu')}</nav>`, leave); }
   function leave(){ const st = P && P.story; ac && ac.resume(); toMenu(); st ? storyScreen() : freeScreen(); }
   let lastShare = '';
   function resultScreen(p, r){ const more = p.story && p.story.i < p.story.w.songs.length, d = DIFFS.find(x => x[0] === p.diff)[1]; lastShare = `🎤 I got ${r.sc.toLocaleString()} (rank ${r.rank}${p.miss || !p.total ? '' : ', full combo'}) on ${p.song.name} [${d}] in Sunday Night Misery${p.used ? ' (with the secret ahhh button)' : ''}!`;
@@ -9349,7 +9354,7 @@ window.makeSNM = function(host){
   return {
     open(){ if (on) return; on = true; save = Object.assign({ s:{}, r:{}, w:[] }, host.load('snm', {})); size(); lastF = performance.now(); toMenu(); titleScreen(); raf = requestAnimationFrame(frame); },
     close(){ on = false; cancelAnimationFrame(raf); stopMusic(); P = null; fingers.clear(); down.fill(0); if (ac) ac.suspend(); },
-    _t:{ SONGS, WEEKS, chart, compose, score, buses, state:() => P && { pos:P.pos, hp:P.hp, score:P.score, miss:P.miss, combo:P.combo, cnt:P.cnt, god:P.god, over:P.over, paused:P.paused, end:mus && mus.end, raw:rawPos() }, press, release, notes:() => P && P.notes, opts, play, skip:s => { mus.t0 -= s; }, screen:() => screen }
+    _t:{ SONGS, WEEKS, chart, compose, score, buses, state:() => P && { pos:P.pos, hp:P.hp, score:P.score, miss:P.miss, combo:P.combo, cnt:P.cnt, god:P.god, laps:P.laps, doomT:doomT(), fast:doomX(), over:P.over, paused:P.paused, end:mus && mus.end, raw:rawPos() }, press, release, notes:() => P && P.notes, opts, play, skip:s => { mus.t0 -= s; }, laps:n => { P.laps = n; }, screen:() => screen }
   };
 };
 window.SNM_SONGS = SONGS.map(s => ({ id:s.id, name:s.name }));
@@ -9361,7 +9366,7 @@ window.SNM_SONGS = SONGS.map(s => ({ id:s.id, name:s.name }));
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem('twf:'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('twf:'+k,JSON.stringify(v))}catch(e){}}};
-const VERSION='3.7.0';
+const VERSION='3.8.0';
 const THEMES=[['dark','🌙 Dark'],['light','☀️ Light'],['system','💻 Match device']];
 function applyTheme(t){t=t||LS.get('theme','dark');if(t==='system')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=t}
 applyTheme();
