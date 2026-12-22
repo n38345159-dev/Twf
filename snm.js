@@ -317,11 +317,11 @@ window.makeSNM = function(host){
   const root = host.root;
   root.innerHTML = '<canvas id="snmC"></canvas><div id="snmUI"></div><button id="snmPause" class="hide" aria-label="Pause">❚❚</button>';
   const cv = root.querySelector('#snmC'), g = cv.getContext('2d'), ui = root.querySelector('#snmUI'), pauseBtn = root.querySelector('#snmPause');
-  const opts = Object.assign({ keys:['KeyA','KeyS','KeyW','KeyD'], down:false, mid:false, ghost:true, flash:true, bot:false, speed:1, offset:0, vol:.8, diff:'n' }, host.load('snmOpts', {}));
+  const touch = matchMedia('(pointer:coarse)').matches;
+  const opts = Object.assign({ pad:touch, keys:['KeyA','KeyS','KeyW','KeyD'], down:false, mid:false, ghost:true, flash:true, bot:false, speed:1, offset:0, vol:.8, diff:'n' }, host.load('snmOpts', {}));
   if (!Array.isArray(opts.keys) || opts.keys.length !== 4) opts.keys = ['KeyA','KeyS','KeyW','KeyD'];
   const saveOpts = () => host.save('snmOpts', opts);
   let save = Object.assign({ s:{}, r:{}, w:[] }, host.load('snm', {}));
-  const touch = matchMedia('(pointer:coarse)').matches;
   let ac = null, on = false, raf = 0, lastF = 0, W = 1280, H = 720, tall = false, clock = 0;
   let P = null;               // the song being played
   let mus = null;             // what the scheduler is feeding: {ev,i,t0,bus,loop}
@@ -395,20 +395,29 @@ window.makeSNM = function(host){
   /* ---- drawing ---- */
   function size(){ const w = root.clientWidth, hh = root.clientHeight; if (!w || !hh) return; const dpr = Math.min(devicePixelRatio || 1, touch ? 1.5 : 2); cv.width = Math.round(w * dpr); cv.height = Math.round(hh * dpr); const as = w / hh; tall = as < 1.15; if (tall) { W = 720; H = 720 / as; } else { H = 720; W = 720 * as; } }
   const ro = new ResizeObserver(() => { if (on) size(); }); ro.observe(root);
-  const mid = () => tall || opts.mid || (touch && W < 1200);
+  const mid = () => tall || opts.mid || touch;
   const laneX = (who, l) => { const gap = tall ? 150 : 112; if (mid()) return who ? W / 2 + (l - 1.5) * (tall ? 160 : 130) : -999; return who ? W - 70 - (3.5 - l) * gap : 70 + (l + .5) * gap; };
+  // big arrow buttons along the bottom; everything else is laid out in the space above them
+  const padH = () => !P || !opts.pad ? 0 : tall ? Math.min(250, H * .2) : 176;
+  function drawPad(){
+    const ph = padH(); if (!ph) return; const top = H - ph, bw = W / 4; g.fillStyle = INK; g.fillRect(0, top, W, ph);
+    for (let l = 0; l < 4; l++) { const on = down[l] > 0, x = bw * l + 7, y = top + 9 + (on ? 8 : 0), w = bw - 14, hh = ph - 30;
+      if (!on) rr(g, x, y + 11, w, hh, 24, '#0008', 0); rr(g, x, y + (on ? 3 : 11), w, hh, 24, NOTE_COL[l], 0); rr(g, x, y + (on ? 3 : 11), w, hh, 24, '#0005', 0);
+      rr(g, x, y, w, hh, 24, NOTE_COL[l], 0); if (on) rr(g, x, y, w, hh, 24, '#fff6', 0);
+      g.save(); g.translate(x + w / 2, y + hh / 2); g.rotate([-1, 2, 0, 1][l] * Math.PI / 2); const k = Math.min(hh, w) / 125; g.scale(k, k); arrowPath(g); g.lineJoin = 'round'; g.lineWidth = 12; g.strokeStyle = INK; g.stroke(); g.fillStyle = '#fff'; g.fill(); g.restore(); }
+  }
   function drawWorld(dt){
     const beat = P ? P.beat : 60 / MENU.bpm, pos = P ? P.pos : rawPos(), ph = ((pos / beat) % 1 + 1) % 1, pulse = P && P.paused ? 0 : Math.pow(1 - ph, 3), act = actors;
     let tx = 0; if (P && !P.over) { const o = actors.opp.until > clock, m = actors.me.until > clock; tx = o === m ? 0 : m ? 90 : -90; } cam.x += (tx - cam.x) * Math.min(1, dt * 3); cam.bump *= Math.pow(.004, dt);
-    const base = tall ? .74 : Math.max(1, W / 1500), z = base * (1 + cam.bump * .022); g.save(); g.translate(W / 2, tall ? H * .52 : H / 2 + 36); g.scale(z, z); g.translate(-cam.x, 0);
+    const base = tall ? .74 : Math.max(1, W / 1500), z = base * (1 + cam.bump * .022); g.save(); g.translate(W / 2, tall ? (H - padH()) * .52 : H / 2 + 36 - padH() * .62); g.scale(z, z); g.translate(-cam.x, 0);
     STAGE[P ? P.song.stage : screen === 'talk' ? talk.stage : 'bedroom'](g, clock, pulse); speakers(g, pulse);
     if (act) { for (const a of [act.gf, act.opp, act.me]) if (a) { if (!(P && P.paused)) actorTick(a, dt, clock, pulse); actorDraw(g, a, clock); } }
     g.restore();
   }
-  function drawPlay(dt){
+  function drawPlay(dt, H, full){
     const t = P.pos, dn = opts.down, sy = dn ? H - 104 : tall ? 150 : 96, dir = dn ? -1 : 1, pps = 560 * P.speed, sz = tall ? 132 : mid() ? 116 : 104, m = mid();
     g.fillStyle = '#0006'; if (m) g.fillRect(laneX(1, 0) - 74, 0, laneX(1, 3) - laneX(1, 0) + 148, H);
-    if (touch) for (let l = 0; l < 4; l++) if (down[l]) { g.fillStyle = NOTE_COL[l] + '33'; g.fillRect(W / 4 * l, 0, W / 4, H); }
+    if (touch && !opts.pad) for (let l = 0; l < 4; l++) if (down[l]) { g.fillStyle = NOTE_COL[l] + '33'; g.fillRect(W / 4 * l, 0, W / 4, H); }
     for (let who = 0; who < 2; who++) { if (!who && m) continue; for (let l = 0; l < 4; l++) { const i = who * 4 + l; P.glow[i] = Math.max(0, P.glow[i] - dt); const k = P.glow[i] > 0 ? 'glow' : who && down[l] ? 'press' : 'idle', s = sz * (k === 'press' ? .92 : k === 'glow' ? 1.08 : 1); g.drawImage(sprite(k, l), laneX(who, l) - s / 2, sy - s / 2, s, s); } }
     for (const n of P.notes) { const y = sy + dir * (n.t - t) * pps; if (n.t - t > H / pps + .2) break; if (!n.who && m) continue; const held = n.who ? P.holds[n.lane] === n : n.hit && t < n.t + n.len; if ((n.done && !n.drop && !held && !(n.who && !n.hit)) || (n.hit && !held && !n.drop)) continue; if (t - n.t - n.len > .5) continue;
       const x = laneX(n.who, n.lane); g.globalAlpha = n.done && !held ? .35 : 1;
@@ -425,11 +434,12 @@ window.makeSNM = function(host){
     // judgement pop
     const last = P.pops[P.pops.length - 1]; for (const p of P.pops) p.t += dt; if (last && last.t < .6) { const k = Math.min(1, last.t / .08), px = m ? W / 2 : W / 2, py = H * .42 - last.t * 34; g.globalAlpha = Math.min(1, (.6 - last.t) * 5); g.save(); g.translate(px, py); g.scale(1.3 - k * .3, 1.3 - k * .3); label(last.txt, 0, 0, 50, last.col, 11); if (last.combo > 4) label(String(last.combo), 0, 44, 34, '#fff', 9); g.restore(); g.globalAlpha = 1; }
     if (P.count) { P.count.t += dt; const k = P.count.t / P.beat; if (k < 1) { g.save(); g.globalAlpha = 1 - k * k; g.translate(W / 2, H / 2); g.scale(1.5 - k * .5, 1.5 - k * .5); label(P.count.txt, 0, 30, 110, '#fff', 20); g.restore(); } }
-    if (P.flash > 0) { P.flash -= dt * 3; g.fillStyle = `rgba(229,38,58,${Math.max(0, P.flash) * .5})`; g.fillRect(0, 0, W, H); }
-    if (P.over && P.hp <= 0) { g.fillStyle = `rgba(10,2,8,${Math.min(.8, (clock - P.deadT) * 1.2)})`; g.fillRect(0, 0, W, H); }
+    drawPad();
+    if (P.flash > 0) { P.flash -= dt * 3; g.fillStyle = `rgba(229,38,58,${Math.max(0, P.flash) * .5})`; g.fillRect(0, 0, W, full); }
+    if (P.over && P.hp <= 0) { g.fillStyle = `rgba(10,2,8,${Math.min(.8, (clock - P.deadT) * 1.2)})`; g.fillRect(0, 0, W, full); }
   }
   function label(s, x, y, size, col, line = 6){ g.font = `400 ${size}px Bungee, Impact, sans-serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = line; g.strokeStyle = INK; g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y); }
-  function frame(now){ if (!on) return; raf = requestAnimationFrame(frame); const dt = Math.min(.1, Math.max(0, (now - lastF) / 1000)); lastF = now; if (!(P && P.paused)) clock += dt; feed(); if (P) tickSong(dt); g.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0); drawWorld(dt); if (P) drawPlay(dt); }
+  function frame(now){ if (!on) return; raf = requestAnimationFrame(frame); const dt = Math.min(.1, Math.max(0, (now - lastF) / 1000)); lastF = now; if (!(P && P.paused)) clock += dt; feed(); if (P) tickSong(dt); g.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0); drawWorld(dt); if (P) drawPlay(dt, H - padH(), H); }
 
   /* ---- menus ---- */
   function show(name, html, onBack){ screen = name; back = onBack || null; binding = -1; ui.className = name ? 's-' + name : 'hide'; ui.innerHTML = html; if (name) { ui.scrollTop = 0; const f = ui.querySelector('[data-auto]') || ui.querySelector('button'); if (f && !touch) f.focus({ preventScroll:true }); } }
@@ -443,8 +453,8 @@ window.makeSNM = function(host){
   function freeScreen(){ const key = pick + '-' + opts.diff, s = songById(pick), rows = host.board(key).slice(0, 6);
     show('free', `<header><button class="bk" data-a="back">← Back</button><h2>Freeplay</h2></header><div class="fp"><div class="list">${SONGS.map(x => `<button data-a="pick" data-v="${x.id}" aria-pressed="${x.id === pick}" ${x.id === pick ? 'data-auto' : ''}><b>${h(x.name)}</b><small>${NAMES[x.opp]} · ${x.bpm} BPM</small></button>`).join('')}</div><div class="info"><h3>${h(s.name)}</h3>${diffRow()}<p class="bestline">Your best <b>${(save.s[key] || 0).toLocaleString()}</b> ${save.r[key] ? `<i>${h(save.r[key])}</i>` : ''}</p><button class="mi go" data-a="playfree">Play</button><h4>Server high scores</h4><ol>${rows.length ? rows.map(r => `<li class="${r.you ? 'you' : ''}"><span>${h(r.name)}</span><b>${r.score.toLocaleString()}</b></li>`).join('') : '<li class="none">Nobody has a score yet. Be first!</li>'}</ol></div></div>`, titleScreen); }
   function optScreen(from){ const P0 = from || titleScreen, tog = (k, l, d) => `<button class="tg" data-a="tog" data-v="${k}" aria-pressed="${!!opts[k]}"><span><b>${l}</b><small>${d}</small></span><i></i></button>`, sl = (k, l, min, max, step, f) => `<label class="sl"><span><b>${l}</b><output>${f(opts[k])}</output></span><input type="range" data-o="${k}" min="${min}" max="${max}" step="${step}" value="${opts[k]}"></label>`;
-    show('opts', `<header><button class="bk" data-a="back">← Back</button><h2>Options</h2></header><div class="keys"><p>Your keys. Pick one, then press a new key. Arrow keys always work too.</p><div>${opts.keys.map((k, i) => `<button class="kb" data-a="bind" data-v="${i}" style="--c:${NOTE_COL[i]}"><small>${['Left','Down','Up','Right'][i]}</small><b>${h(keyName(k))}</b></button>`).join('')}</div><div>${btn('preset', 'Use WASD', 'data-v="KeyA,KeyS,KeyW,KeyD"')}${btn('preset', 'Use DFJK', 'data-v="KeyD,KeyF,KeyJ,KeyK"')}</div></div>${sl('vol', 'Volume', 0, 1, .05, v => Math.round(v * 100) + '%')}${sl('speed', 'Arrow speed', .6, 2, .1, v => (+v).toFixed(1) + 'x')}${sl('offset', 'Timing offset (raise it if you always hit late)', -200, 200, 5, v => v + ' ms')}${tog('down', 'Downscroll', 'Arrows fall down instead of going up')}${tog('mid', 'Middle scroll', 'Put your arrows in the middle')}${tog('ghost', 'Ghost tapping', 'Pressing when there’s no arrow doesn’t hurt you')}${tog('flash', 'Flashing effects', 'Turn off if flashes bother you')}${tog('bot', 'Bot play', 'The game plays itself. Scores don’t save.')}`, P0); optScreen.from = from; }
-  function howScreen(){ show('how', `<header><button class="bk" data-a="back">← Back</button><h2>How to play</h2></header><ul><li>Hit an arrow <b>right when it lands</b> on the matching shape at the edge.</li><li>Use <b>${opts.keys.map(k => h(keyName(k))).join(' ')}</b> or the <b>arrow keys</b>. On a phone or tablet, tap that quarter of the screen.</li><li>Arrows with a <b>tail</b>: hold until the tail ends.</li><li>The bar at the edge is your health. If it’s all the other singer’s color, you lose.</li><li><b>Red X’s</b> in Week 3 are traps. Don’t press them!</li><li>Press <b>Enter</b> or <b>Esc</b> to pause.</li></ul>${btn('week0', 'Play the practice song', 'data-auto')}`, titleScreen); }
+    show('opts', `<header><button class="bk" data-a="back">← Back</button><h2>Options</h2></header><div class="keys"><p>Your keys. Pick one, then press a new key. Arrow keys always work too.</p><div>${opts.keys.map((k, i) => `<button class="kb" data-a="bind" data-v="${i}" style="--c:${NOTE_COL[i]}"><small>${['Left','Down','Up','Right'][i]}</small><b>${h(keyName(k))}</b></button>`).join('')}</div><div>${btn('preset', 'Use WASD', 'data-v="KeyA,KeyS,KeyW,KeyD"')}${btn('preset', 'Use DFJK', 'data-v="KeyD,KeyF,KeyJ,KeyK"')}</div></div>${sl('vol', 'Volume', 0, 1, .05, v => Math.round(v * 100) + '%')}${sl('speed', 'Arrow speed', .6, 2, .1, v => (+v).toFixed(1) + 'x')}${sl('offset', 'Timing offset (raise it if you always hit late)', -200, 200, 5, v => v + ' ms')}${tog('pad', 'Big arrow buttons', 'Four big buttons at the bottom to tap or click')}${tog('down', 'Downscroll', 'Arrows fall down instead of going up')}${tog('mid', 'Middle scroll', 'Put your arrows in the middle')}${tog('ghost', 'Ghost tapping', 'Pressing when there’s no arrow doesn’t hurt you')}${tog('flash', 'Flashing effects', 'Turn off if flashes bother you')}${tog('bot', 'Bot play', 'The game plays itself. Scores don’t save.')}`, P0); optScreen.from = from; }
+  function howScreen(){ show('how', `<header><button class="bk" data-a="back">← Back</button><h2>How to play</h2></header><ul><li>Hit an arrow <b>right when it lands</b> on the matching shape at the edge.</li><li>Use <b>${opts.keys.map(k => h(keyName(k))).join(' ')}</b> or the <b>arrow keys</b>. On a phone or tablet, tap the <b>big arrow buttons</b> at the bottom. (On a computer you can turn them on in Options and click them.)</li><li>Arrows with a <b>tail</b>: hold until the tail ends.</li><li>The bar at the edge is your health. If it’s all the other singer’s color, you lose.</li><li><b>Red X’s</b> in Week 3 are traps. Don’t press them!</li><li>Press <b>Enter</b> or <b>Esc</b> to pause.</li></ul>${btn('week0', 'Play the practice song', 'data-auto')}`, titleScreen); }
   function talk(id, then){ const lines = TALK[id] || []; let i = 0; const s = songById(id); P = null; stopMusic(); setActors(s.opp, id === 'warmup'); talk.stage = s.stage; startMusic(MENU, .1, true);
     const next = () => { if (i >= lines.length) return then(); const [w, t] = lines[i++]; actorSing(w === 'croak' ? actors.me : w === s.opp ? actors.opp : actors.gf || actors.opp, 3, clock, .7); show('talk', `<div class="say"><b style="background:${CH[w].col}">${NAMES[w]}</b><p>${t}</p><div>${btn('next', i >= lines.length ? 'Sing!' : 'Next', 'data-auto')}${btn('skip', 'Skip')}</div></div>`, storyScreen); }; talk.next = next; talk.then = then; next(); }
   function storyGo(){ const st = week, id = st.w.songs[st.i]; talk(id, () => play(id, st.diff, st)); }
@@ -463,7 +473,7 @@ window.makeSNM = function(host){
     if (a === 'next') talk.next(); if (a === 'skip') talk.then(); if (a === 'resume') pause(false);
     if (a === 'retry') { const p = P, st = p.story; if (st && p.over && p.hp > 0) { st.i--; st.score -= Math.round(p.score); st.miss -= p.miss; } ac.resume(); play(p.song.id, p.diff, st); }
     if (a === 'leave') leave(); if (a === 'nextsong') storyGo(); if (a === 'share') { host.share(lastShare); b.disabled = true; b.textContent = 'Shared!'; }
-    if (a === 'tog') { opts[v] = !opts[v]; b.setAttribute('aria-pressed', opts[v]); saveOpts(); } if (a === 'preset') { opts.keys = v.split(','); saveOpts(); optScreen(optScreen.from); } if (a === 'bind') { ui.querySelectorAll('.kb').forEach(x => x.classList.remove('wait')); binding = +v; b.classList.add('wait'); b.querySelector('b').textContent = 'press…'; } });
+    if (a === 'tog') { opts[v] = !opts[v]; if (v === 'pad') opts.padSet = true; b.setAttribute('aria-pressed', opts[v]); saveOpts(); } if (a === 'preset') { opts.keys = v.split(','); saveOpts(); optScreen(optScreen.from); } if (a === 'bind') { ui.querySelectorAll('.kb').forEach(x => x.classList.remove('wait')); binding = +v; b.classList.add('wait'); b.querySelector('b').textContent = 'press…'; } });
   ui.addEventListener('input', e => { const k = e.target.dataset.o; if (!k) return; opts[k] = +e.target.value; saveOpts(); e.target.closest('.sl').querySelector('output').textContent = k === 'vol' ? Math.round(opts.vol * 100) + '%' : k === 'speed' ? opts.speed.toFixed(1) + 'x' : opts.offset + ' ms'; if (k === 'vol' && mus) mus.bus.main.gain.value = opts.vol; });
   pauseBtn.onclick = () => pause(true);
 
@@ -479,7 +489,8 @@ window.makeSNM = function(host){
   addEventListener('blur', () => { if (on) pause(true); });
   document.addEventListener('visibilitychange', () => { if (!on || !ac) return; if (document.hidden) { if (P && !P.over) pause(true); else ac.suspend(); } else if (!(P && P.paused)) ac.resume(); });
   const fingers = new Map();
-  cv.addEventListener('pointerdown', e => { if (!P || e.pointerType === 'mouse') return; e.preventDefault(); const l = Math.max(0, Math.min(3, Math.floor((e.clientX - root.getBoundingClientRect().left) / root.clientWidth * 4))); fingers.set(e.pointerId, l); press(l); });
+  cv.addEventListener('pointerdown', e => { if (!P) return; const r = root.getBoundingClientRect(); if (e.pointerType === 'mouse') { if (e.button || (e.clientY - r.top) / r.height * H < H - padH()) return; } else if (!opts.pad && !opts.padSet) opts.pad = true; // a touch screen we didn't spot
+    if (!padH() && e.pointerType === 'mouse') return; e.preventDefault(); const l = Math.max(0, Math.min(3, Math.floor((e.clientX - root.getBoundingClientRect().left) / root.clientWidth * 4))); fingers.set(e.pointerId, l); press(l); });
   const lift = e => { const l = fingers.get(e.pointerId); if (l == null) return; fingers.delete(e.pointerId); if (![...fingers.values()].includes(l)) release(l); };
   addEventListener('pointerup', lift); addEventListener('pointercancel', lift); cv.addEventListener('contextmenu', e => e.preventDefault());
 
