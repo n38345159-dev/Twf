@@ -474,6 +474,7 @@ html{overflow:hidden}
 #snm{position:fixed;inset:0;z-index:50;background:#1a1026;color:#fff;font:500 17px/1.4 Fredoka,Outfit,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
 #snmC{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #snmPause{position:absolute;right:12px;top:max(12px,env(safe-area-inset-top));width:48px;height:48px;border-radius:12px;background:#1a1026cc;color:#fff;font-size:15px;z-index:2}
+#snmAhh{position:absolute;left:10px;bottom:10px;min-width:52px;min-height:44px;padding:0 10px;border-radius:10px;background:#1a102699;color:#fff;font:600 14px Fredoka,Outfit,sans-serif;z-index:2}#snmAhh[aria-pressed=true]{background:#7cf25c;color:#1a1026}#snmAhh:focus-visible{outline:3px solid #fff}#snmPause.hide+#snmAhh,#snmUI:not(.hide)~#snmAhh{display:none}
 #snmUI{position:absolute;inset:0;overflow-y:auto;padding:max(22px,env(safe-area-inset-top)) clamp(16px,4vw,56px) 28px;background:#1a1026e8}
 #snmUI h1,#snmUI h2,#snmUI h3{font-family:Bungee,Impact,sans-serif;font-weight:400;line-height:1.05}
 #snmUI h2{font-size:clamp(26px,4.5vw,42px)}#snmUI p{margin:8px 0}
@@ -492,7 +493,7 @@ html{overflow:hidden}
 #snmUI .weeks{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
 #snmUI .wk{text-align:left;border-radius:16px;padding:20px;min-height:190px;display:flex;flex-direction:column;gap:6px;color:#1a1026;transition:transform .12s}
 #snmUI .wk:hover:not(:disabled){transform:translateY(-4px)}#snmUI .wk b{font:400 30px/1 Bungee,Impact,sans-serif}#snmUI .wk small{font-size:14px;font-weight:700}#snmUI .wk em{font-style:normal;font-size:15px;margin-top:auto}
-#snmUI .w0{background:#ff9ecb}#snmUI .w1{background:#ff6b78}#snmUI .w2{background:#e8ecf5}#snmUI .w3{background:#a5122a;color:#fff}#snmUI .wk:disabled{background:#3a2f4c;color:#c9c2d8;cursor:default}
+#snmUI .w0{background:#ff9ecb}#snmUI .w1{background:#ff6b78}#snmUI .w2{background:#e8ecf5}#snmUI .w3{background:#a5122a;color:#fff}#snmUI .w4{background:#ff6a00;color:#1a1026}#snmUI .wk:disabled{background:#3a2f4c;color:#c9c2d8;cursor:default}
 #snmUI .fp{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:start}
 #snmUI .list{display:flex;flex-direction:column;gap:6px;max-height:calc(100dvh - 130px);overflow-y:auto;padding:4px}
 #snmUI .list button{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;padding:12px 16px;border-radius:10px;background:#fff1;min-height:52px;flex:none}
@@ -520,13 +521,13 @@ html{overflow:hidden}
 <script src="vendor/nostr.bundle.js?v=2.26.1"></script>
 <script src="vendor/pq.min.js?v=0.8.0"></script>
 <script src="web-backend.js?v=3.4.0"></script>
-<script src="snm.js?v=3.6.1"></script>
+<script src="snm.js?v=3.7.0"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem('twf:'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('twf:'+k,JSON.stringify(v))}catch(e){}}};
-const VERSION='3.6.1';
+const VERSION='3.7.0';
 const THEMES=[['dark','🌙 Dark'],['light','☀️ Light'],['system','💻 Match device']];
 function applyTheme(t){t=t||LS.get('theme','dark');if(t==='system')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=t}
 applyTheme();
@@ -759,7 +760,7 @@ const CROWN='<svg class="crown" viewBox="0 0 16 16" aria-label="Server owner"><p
 let uid=null,isOwner=false,userApi=null,assets=null;
 const myId=()=>uid||cid;
 function normP(p){p=p||{};const n=p.username||p.name||'';return {username:n,display:p.display||p.name||n,color:p.color||'#7a7f8c',av:p.av||{s:'#2f7bff',p:'#1f3b7a',k:'#ffd7b0'},bio:p.bio||'',pronouns:p.pronouns||'',banner:p.banner||p.color||'#ff5a4e',pic:p.pic||'',bpic:p.bpic||'',status:p.status||'online',cstat:p.cstat||'',since:p.since||Date.now(),seen:+p.seen||0,...(p.bx&&typeof p.bx==='object'?{bx:{w:Math.max(0,+p.bx.w||0),b:Array.isArray(p.bx.b)?p.bx.b.filter(x=>typeof x==='string').slice(0,12):[]}}:{}),...(p.snm&&typeof p.snm==='object'?{snm:cleanSnm(p.snm)}:{}),...(typeof p.dmf==='boolean'?{dmf:p.dmf}:{})}}
-function cleanSnm(x){const s={};for(const [k,v] of Object.entries(x.s&&typeof x.s==='object'?x.s:{}).slice(0,60))if(/^[a-z0-9]+-[enh]$/.test(k)&&+v>0)s[k]=Math.min(999999,Math.round(+v));return {s,w:Array.isArray(x.w)?[...new Set(x.w.filter(n=>[0,1,2,3].includes(n)))]:[]}}
+function cleanSnm(x){const s={};for(const [k,v] of Object.entries(x.s&&typeof x.s==='object'?x.s:{}).slice(0,60))if(/^[a-z0-9]+-[enh]$/.test(k)&&+v>0)s[k]=Math.min(999999,Math.round(+v));return {s,w:Array.isArray(x.w)?[...new Set(x.w.filter(n=>[0,1,2,3,4].includes(n)))]:[]}}
 let me=LS.get('me',null);if(me)me=normP(me);
 const profiles={};let profilesReady=false;
 const prof=id=>id==='helperbot3000'?refreshBotP():profiles[id]||(id===myId()||id===cid?me:null);
@@ -787,7 +788,7 @@ const COSM={
  trail:['Trails',[['','None','🚫'],['bubble','Bubbles','🫧'],['spark','Sparkles','✨',{w:1}],['fire','Fire','🔥',{b:'tricky'}],['notes','Arrows','🎵',{m:2}],['rainbow','Rainbow','🌈',{b:'hard'}]]],
  pet:['Pets',[['','None','🚫'],['tadpole','Tadpole','💧'],['cube','Baby cube','🧊'],['ghost','Ghost','👻',{w:4}],['froglet','Froglet','🐸',{b:'easy'}],['clock','Lil Snooze','⏰',{m:1}],['dragon','Mini dragon','🐉',{w:15}]]]
 };
-const OBBY_N={baby:'Baby',easy:'Easy',medium:'Medium',tricky:'Tricky',hard:'Hard'},WEEK_N={1:'Snooze',2:'Homework',3:'Monday'};
+const OBBY_N={baby:'Baby',easy:'Easy',medium:'Medium',tricky:'Tricky',hard:'Hard'},WEEK_N={1:'Snooze',2:'Homework',3:'No School Monday'};
 const cosReq=r=>r.w?r.w+' Bloxro win'+(r.w===1?'':'s'):r.b?'Beat the '+OBBY_N[r.b]+' obby':'Beat Misery week '+r.m+' ('+WEEK_N[r.m]+')';
 function cosOpen(r){if(!r||isOwner)return true;const x=bxOf(myId());if(r.w)return x.w+(+((srv.winAdj||{})[myId()])||0)>=r.w;if(r.b)return x.b.includes(r.b);return (LS.get('snm',{}).w||[]).includes(r.m)||!!(me&&me.snm&&me.snm.w.includes(r.m))}
 const hatC=a=>a.hc||'#2faa4a';
@@ -1010,7 +1011,7 @@ function renderServerNav(){
     const ments=c.id!==cur&&me?list.filter(m=>m.ts>(seen[c.id]||0)&&!isMine(m)&&mentions(m.t,m.a)).length:0;
     return `<button class="ch ${c.id===cur&&!vview?'on':''} ${un?'unread':''}" data-ch="${esc(c.id)}"><span class="hash">#</span>${esc(c.id)}${ments?`<span class="badge">${ments}</span>`:un?'<span class="dot"></span>':''}</button>`}).join('')+(voiceChs().length?`<div class="cat">Voice channels</div>`+voiceChs().map(v=>{const us=vcUsers(v.id);return `<button class="ch vch ${(mode==='server'&&vview===v.id)||V.vc===v.id?'on':''}" data-vc="${esc(v.id)}" title="${esc(voiceWhy()||'Join voice')}"><span class="hash">🔊</span>${esc(v.id)}${noVoice()?'<span class="novc" title="Voice doesn’t work on Chromebooks">🔇</span>':''}</button>`+(us.length?`<div class="vusers">${us.map(id=>{const p=prof(id)||normP({name:'Someone'});return `<button class="vu ${V.spk[id]?'spk':''}" data-vu="${esc(id)}" data-prof="${esc(id)}">${avFor(p,'xs')}<span>${esc(dn(p))}</span></button>`}).join('')}</div>`:'')}).join(''):'')+(me&&hasPerm(myId(),'approve')?(()=>{const n=pendingImgs().length;return `<div class="cat">Moderation</div><button class="ch" id="apprBtn"><span class="hash">🖼</span>Image approvals${n?`<span class="badge">${n}</span>`:''}</button>`})():'')
   +`<div class="cat">Games</div><div class="gamecard"><svg class="art" viewBox="0 0 240 92" preserveAspectRatio="xMidYMid slice"><rect width="240" height="92" fill="#7fd0ff"/><rect y="66" width="240" height="26" fill="#4caf50"/><rect x="18" y="52" width="26" height="14" fill="#ff5a4e"/><rect x="60" y="40" width="26" height="12" fill="#ffb21d"/><rect x="102" y="28" width="26" height="12" fill="#3ccf6e"/><rect x="146" y="40" width="40" height="8" fill="#ff2a2a"/><rect x="200" y="14" width="22" height="52" fill="#ffd23f"/><rect x="63" y="22" width="9" height="9" fill="#ffd7b0"/><rect x="62" y="31" width="11" height="9" fill="#2f7bff"/></svg><div class="gc"><b>Bloxro</b><small>${bp.length?bp.length+' playing now':'Multiplayer obby · nobody in yet'}</small><div class="gplayers">${bp.slice(0,8).map(p=>avFor(prof(p.s.id)||normP({name:p.s.name,color:p.s.color}),'xs')).join('')}</div><button class="playbtn" data-play="1">Play Bloxro</button></div></div>`
-  +`<div class="gamecard sn"><svg class="art" viewBox="0 0 240 92" preserveAspectRatio="xMidYMid slice"><rect width="240" height="92" fill="#2b2a5e"/><circle cx="120" cy="40" r="30" fill="#fff3c4"/><rect y="72" width="240" height="20" fill="#1a1026"/><g stroke="#1a1026" stroke-width="2.5"><circle cx="58" cy="44" r="21" fill="#ff4757"/><circle cx="58" cy="44" r="15" fill="#fff7e6"/><circle cx="44" cy="24" r="7" fill="#ffd23f"/><circle cx="72" cy="24" r="7" fill="#ffd23f"/><ellipse cx="184" cy="50" rx="25" ry="18" fill="#5fd35a"/><circle cx="171" cy="35" r="8" fill="#fff"/><circle cx="197" cy="35" r="8" fill="#fff"/></g><circle cx="52" cy="41" r="3" fill="#1a1026"/><circle cx="64" cy="41" r="3" fill="#1a1026"/><ellipse cx="58" cy="51" rx="6" ry="4" fill="#4a0f2a"/><circle cx="169" cy="36" r="3.5" fill="#1a1026"/><circle cx="195" cy="36" r="3.5" fill="#1a1026"/><ellipse cx="184" cy="56" rx="10" ry="6" fill="#4a0f2a"/><path d="M108 84l6-8 6 8zM122 76l6 8 6-8z" fill="#7cf25c"/></svg><div class="gc"><b>Sunday Night Misery</b><small>${sp.length?sp.length+' playing now':'Rhythm battles · 10 songs'}</small><div class="gplayers">${sp.slice(0,8).map(p=>avFor(prof(p.s.id)||normP({name:p.s.name,color:p.s.color}),'xs')).join('')}</div><button class="playbtn" data-playsnm="1">Play</button></div></div>`;
+  +`<div class="gamecard sn"><svg class="art" viewBox="0 0 240 92" preserveAspectRatio="xMidYMid slice"><rect width="240" height="92" fill="#2b2a5e"/><circle cx="120" cy="40" r="30" fill="#fff3c4"/><rect y="72" width="240" height="20" fill="#1a1026"/><g stroke="#1a1026" stroke-width="2.5"><circle cx="58" cy="44" r="21" fill="#ff4757"/><circle cx="58" cy="44" r="15" fill="#fff7e6"/><circle cx="44" cy="24" r="7" fill="#ffd23f"/><circle cx="72" cy="24" r="7" fill="#ffd23f"/><ellipse cx="184" cy="50" rx="25" ry="18" fill="#5fd35a"/><circle cx="171" cy="35" r="8" fill="#fff"/><circle cx="197" cy="35" r="8" fill="#fff"/></g><circle cx="52" cy="41" r="3" fill="#1a1026"/><circle cx="64" cy="41" r="3" fill="#1a1026"/><ellipse cx="58" cy="51" rx="6" ry="4" fill="#4a0f2a"/><circle cx="169" cy="36" r="3.5" fill="#1a1026"/><circle cx="195" cy="36" r="3.5" fill="#1a1026"/><ellipse cx="184" cy="56" rx="10" ry="6" fill="#4a0f2a"/><path d="M108 84l6-8 6 8zM122 76l6 8 6-8z" fill="#7cf25c"/></svg><div class="gc"><b>Sunday Night Misery</b><small>${sp.length?sp.length+' playing now':'Rhythm battles · 11 songs'}</small><div class="gplayers">${sp.slice(0,8).map(p=>avFor(prof(p.s.id)||normP({name:p.s.name,color:p.s.color}),'xs')).join('')}</div><button class="playbtn" data-playsnm="1">Play</button></div></div>`;
   {const sc=$('#snmCount');sc.textContent=sp.length;sc.classList.toggle('hide',!sp.length)}
   const rc=$('#railCount');rc.textContent=bp.length;rc.classList.toggle('hide',!bp.length);
 }
@@ -1917,7 +1918,7 @@ function launchSnm(){
   if(!me){openSettings();return}if(isBanned(myId()))return;
   if(!window.makeSNM){showBanner('🎤 Sunday Night Misery could not load. Check your connection and refresh.');return}
   app.classList.remove('shownav','showmem');$('#snm').classList.remove('hide');snmSync();
-  if(!SNM)SNM=makeSNM({root:$('#snm'),load:LS.get,save:LS.set,exit:leaveSnm,result:snmPublish,board:k=>snmEveryone(p=>p.snm&&p.snm.s[k]||0),
+  if(!SNM)SNM=makeSNM({owner:()=>isOwner,root:$('#snm'),load:LS.get,save:LS.set,exit:leaveSnm,result:snmPublish,board:k=>snmEveryone(p=>p.snm&&p.snm.s[k]||0),
     share:t=>{const c=channels().find(x=>x.id==='gaming')||channels()[0];sendMsg(c.id,t)}});
   where='snm';SNM.open();renderMe();renderMembers();renderChans();pushPresence();
 }

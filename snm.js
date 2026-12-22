@@ -22,7 +22,8 @@ const SONGS = [
   { id:'nighter', name:'All-Nighter',    week:2, bpm:150, key:52, scale:'minor', prog:[0,5,3,6], sp:1.25,lv:2,  opp:'paige',  stage:'school',  beat:'dnb',   seed:71, form:'IOPOPOPBOPOPOPDDE' },
   { id:'dread',   name:'Dread',          week:3, bpm:126, key:50, scale:'dark',  prog:[0,1,0,5], sp:1.2, lv:2,  opp:'monday', stage:'void',    beat:'trap',  seed:83, form:'IOPOPOPBOPOPDDE' },
   { id:'1159',    name:'11:59 PM',       week:3, bpm:144, key:52, scale:'dark',  prog:[0,5,1,4], sp:1.3, lv:3,  opp:'monday', stage:'void',    beat:'house', seed:97, form:'IOPOPOPBOPOPOPDDE' },
-  { id:'monday',  name:'MONDAY',         week:3, bpm:160, key:49, scale:'dark',  prog:[0,1,5,6], sp:1.4, lv:3,  opp:'monday', stage:'void',    beat:'dnb',   seed:109,form:'IOPOPOPBOPOPOPDDDDE' }
+  { id:'monday',  name:'NO SCHOOL MONDAY',week:3, bpm:160, key:49, scale:'dark',  prog:[0,1,5,6], sp:1.4, lv:3,  opp:'monday', stage:'void',    beat:'dnb',   seed:109,form:'IOPOPOPBOPOPOPDDDDE' },
+  { id:'detention',name:'DETENTION MONDAY',week:4,bpm:190, key:47, scale:'dark',  prog:[0,1,6,5], sp:1.5, lv:3,  opp:'detention',stage:'void', beat:'dnb',   seed:666,form:'IOPOPOPBOPOPDDDDDE', doom:1 }   // doom: nobody can beat this one
 ];
 const MENU = { id:'menu', bpm:96, key:57, scale:'minor', prog:[0,5,3,4], lv:0, beat:'pop', seed:5, form:'BBBB', menu:1 };
 const songById = id => SONGS.find(s => s.id === id);
@@ -30,7 +31,8 @@ const WEEKS = [
   { n:0, name:'Practice', tag:'Lily shows you how to sing', songs:['warmup'], opp:'lily' },
   { n:1, name:'Snooze', tag:'Your alarm clock has had enough', songs:['snooze','fivemore','wakeup'], opp:'snooze' },
   { n:2, name:'Homework', tag:'You forgot. Paige did not.', songs:['due','essay','nighter'], opp:'paige' },
-  { n:3, name:'Monday', tag:'It was always coming', songs:['dread','1159','monday'], opp:'monday' }
+  { n:3, name:'No School Monday', tag:'It was always coming', songs:['dread','1159','monday'], opp:'monday' },
+  { n:4, name:'Detention Monday', tag:'I M P O S S I B L E', songs:['detention'], opp:'detention' }
 ];
 const TALK = {
   warmup:[['lily','Hey Croak! Sunday’s not over yet. Sing with me?'],['lily','When an arrow lands on the shapes, hit that direction. Copy what I sing!'],['croak','Ribbit.']],
@@ -42,9 +44,10 @@ const TALK = {
   nighter:[['paige','It’s 2 AM and I’m still blank.'],['lily','You can finish this! Last push!']],
   dread:[['monday','…'],['lily','Croak? Why did all the lights go out?'],['monday','I come every week. Nobody has ever stopped me.']],
   '1159':[['monday','One minute left.'],['monday','Watch out for my marks. Touch the red X’s and you belong to me.']],
-  monday:[['croak','RIBBIT.'],['monday','Then sing, little frog. Sing until midnight.']]
+  monday:[['croak','RIBBIT.'],['monday','Then sing, little frog. Sing until midnight.']],
+  detention:[['detention','SO. YOU THOUGHT THERE WAS NO SCHOOL.'],['lily','Croak… he’s on FIRE. Why is he on fire?!'],['detention','You have detention. Forever. NOBODY has ever left.'],['croak','…ribbit.']]
 };
-const NAMES = { croak:'Croak', lily:'Lily', snooze:'Snooze', paige:'Paige', monday:'Monday' };
+const NAMES = { croak:'Croak', lily:'Lily', snooze:'Snooze', paige:'Paige', monday:'No School Monday', detention:'DETENTION MONDAY' };
 
 function rng(seed){ let a = seed * 7919 % 2147483647; return () => (a = a * 16807 % 2147483647) / 2147483647; }
 /* 16 steps per bar. x = note, - = keep holding, . = rest */
@@ -93,6 +96,7 @@ function compose(song){
 
 /* Turn the melody into arrows for one difficulty. */
 function chart(song, diff){
+  if (song.doom) return doomChart(song, diff);
   const c = compose(song), gap = diff === 'e' ? 4 : diff === 'n' ? 2 : 1, r = rng(song.seed + 500), out = [], last = [-99, -99];
   for (const n of c.sing) {
     if (n.st - last[n.who] < gap) continue; last[n.who] = n.st;
@@ -116,6 +120,17 @@ function chart(song, diff){
   return out.sort((a, b) => a.t - b.t).map(n => ({ ...n, hit:0, done:0 }));
 }
 
+/* DETENTION MONDAY: a wall of arrows on every step, X's while you wait. Harder picks = more at once. */
+function doomChart(song, diff){
+  const c = compose(song), r = rng(song.seed + 500), out = [], PAIRS = [[[0,1],[2,3]], [[0,2],[1,3]], [[0,3],[1,2]]]; let set = PAIRS[0];
+  for (const n of c.sing) if (!n.who) out.push({ t:n.st * c.stepT, st:n.st, len:n.len >= 3 ? (n.len - 1) * c.stepT : 0, lane:n.lane, who:0 });
+  c.secs.forEach((s, i) => { for (let k = 0; k < 32; k++) { const st = i * 32 + k, t = st * c.stepT;
+    if (s.k === 'P' || s.k === 'D') { if (k % 8 === 0) set = PAIRS[Math.floor(r() * 3)]; const two = set[k % 2], both = diff === 'h' || (diff === 'n' && k % 4 < 2);
+      if (k % 8 !== 0 || k === 0) for (const l of both ? two : [two[r() < .5 ? 0 : 1]]) out.push({ t, st, len:0, lane:l, who:1 }); }
+    if (s.k === 'O' && k > 3 && k < 28 && k % 4 === 0) out.push({ t, st, len:0, lane:Math.floor(r() * 4), who:1, bad:1 }); } });
+  return out.sort((a, b) => a.t - b.t).map(n => ({ ...n, hit:0, done:0 }));
+}
+
 /* =============== sound =============== */
 const hz = m => 440 * Math.pow(2, (m - 69) / 12);
 let noiseBuf = null;
@@ -131,7 +146,7 @@ const I = {
   pad(x, d, t, ms, len, v = .035){ const f = x.createBiquadFilter(), g = x.createGain(); f.type = 'lowpass'; f.frequency.value = 1300; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .08); g.gain.setValueAtTime(v, t + len - .08); g.gain.linearRampToValueAtTime(0, t + len); f.connect(g).connect(d); ms.forEach((m, i) => { const o = x.createOscillator(); o.type = 'sawtooth'; o.detune.value = i * 5 - 5; o.frequency.value = hz(m); o.connect(f); o.start(t); o.stop(t + len + .02); }); }
 };
 // each singer has their own voice: [wave, octave shift, mouth filters, loudness, extra]
-const VOICE = { croak:['sawtooth',0,[[640,5],[1250,7]],.5], lily:['triangle',12,[[900,4],[2100,6]],.75], snooze:['square',0,[[1100,5],[2700,8]],.36], paige:['sawtooth',0,[[480,7],[1900,6]],.52], monday:['sawtooth',-12,[[330,4],[880,7]],.75] };
+const VOICE = { croak:['sawtooth',0,[[640,5],[1250,7]],.5], lily:['triangle',12,[[900,4],[2100,6]],.75], snooze:['square',0,[[1100,5],[2700,8]],.36], paige:['sawtooth',0,[[480,7],[1900,6]],.52], monday:['sawtooth',-12,[[330,4],[880,7]],.75], detention:['sawtooth',-12,[[260,4],[1150,6]],.85] };
 function voice(x, d, t, m, len, who, lane){
   const [wave, shift, forms, vol] = VOICE[who], g = x.createGain(), o = x.createOscillator(), f0 = hz(m + shift);
   o.type = wave; o.frequency.setValueAtTime(f0 * .9, t); o.frequency.exponentialRampToValueAtTime(f0, t + .035);
@@ -140,7 +155,7 @@ function voice(x, d, t, m, len, who, lane){
   const open = [1, .82, 1.25, 1.08][lane];                       // each direction is a different vowel
   forms.forEach(([f, q]) => { const b = x.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f * open; b.Q.value = q * .5; o.connect(b).connect(g); });
   const dry = x.createGain(); dry.gain.value = .16; o.connect(dry).connect(g);
-  if (who === 'monday') { const o2 = x.createOscillator(); o2.type = 'square'; o2.frequency.value = f0 * 1.006; o2.connect(dry); o2.start(t); o2.stop(t + len + .02); }
+  if (who === 'monday' || who === 'detention') { const o2 = x.createOscillator(); o2.type = 'square'; o2.frequency.value = f0 * 1.006; o2.connect(dry); o2.start(t); o2.stop(t + len + .02); }
   g.connect(d); o.start(t); o.stop(t + len + .02);
 }
 /* Every sound in the song as [time, play(ctx, buses, when)], sorted. */
@@ -239,7 +254,18 @@ const CH = {
       g.beginPath(); g.moveTo(-58, -190); g.lineTo(58, -190); g.lineTo(70, -40); for (let i = 0; i <= 6; i++) g.lineTo(70 - i * 23 + sway * (i % 2 ? 1 : -.4), i % 2 ? 6 : -34); g.lineTo(-70, -40); g.closePath(); g.fillStyle = '#231329'; g.fill(); pen(g, 6); g.stroke();
       g.beginPath(); g.moveTo(-16, -190); g.lineTo(16, -190); g.lineTo(0, -160); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.beginPath(); g.moveTo(0, -174); g.lineTo(11, -110); g.lineTo(0, -96); g.lineTo(-11, -110); g.closePath(); g.fillStyle = '#a5122a'; g.fill(); pen(g, 4); g.stroke();
       const arm = (s, x, y) => { limb(g, [s * 54, -180, s * 110, -150, x, y], 20, '#231329'); for (let i = -1; i < 2; i++) limb(g, [x, y, x + s * 20, y + i * 13 - 6], 6, '#f2efe9'); };
-      arm(-1, -112 - p.ax, -130 + p.ay * 2.4); g.save(); g.translate(0, -262); g.rotate(p.hr || 0); this.head(g, p); g.restore(); arm(1, 112 + p.ax, -140 + p.ay * 2.4); } }
+      arm(-1, -112 - p.ax, -130 + p.ay * 2.4); g.save(); g.translate(0, -262); g.rotate(p.hr || 0); this.head(g, p); g.restore(); arm(1, 112 + p.ax, -140 + p.ay * 2.4); } },
+  detention:{ col:'#ff6a00', head(g, p){ const now = p.now || 0;
+      for (const [k, col] of [[1, '#e5263a'], [.74, '#ff8a1c'], [.45, '#ffe066']]) { g.beginPath(); g.moveTo(-84 * k, -60); for (let i = 0; i < 6; i++) { const x = (-84 + i * 28) * k; g.quadraticCurveTo(x - 4, -100 * k - 30, x + 14 * k, -70 - (62 + Math.sin(now * 11 + i * 2.1) * 16 + (i % 2) * 20) * k); g.quadraticCurveTo(x + 16 * k, -96, x + 28 * k, -66); } g.lineTo(84 * k, -40); g.lineTo(-84 * k, -40); g.closePath(); g.fillStyle = col; g.fill(); if (k === 1) { pen(g, 5); g.stroke(); } }
+      rr(g, -84, -78, 168, 150, 10, '#241a22', 6); rr(g, -84, -78, 168, 44, 10, '#ff6a00', 5); g.fillStyle = INK; g.font = '400 23px Bungee, Impact, sans-serif'; g.textAlign = 'center'; g.fillText('DETENTION', 0, -47);
+      const eye = (x, y, z, s) => { if (p.sad) { pen(g, 5); g.strokeStyle = '#ff6a00'; g.beginPath(); g.moveTo(x - 13, y); g.lineTo(x + 13, y); g.stroke(); return; } g.beginPath(); g.moveTo(x - 24 * z, y - (s < 0 ? 15 : s > 0 ? -3 : 8) * z); g.lineTo(x + 24 * z, y - (s > 0 ? 15 : s < 0 ? -3 : 8) * z); g.lineTo(x, y + (p.blink ? 3 : 17) * z); g.closePath(); g.fillStyle = '#ffe066'; g.fill(); if (!p.blink) blob(g, x + p.lx * 5, y + 2 + p.ly * 3, 5 * z, 6 * z, '#e5263a', 0); };
+      eye(-42, -8, 1, -1); eye(42, -8, 1, 1); eye(0, -20, .7, 0);
+      g.save(); pen(g, 5); g.strokeStyle = '#ff6a00'; const o = p.open * 24, y = 34; g.beginPath(); g.moveTo(-58, y - 6); for (let i = 1; i <= 8; i++) g.lineTo(-58 + i * 14.5, y - 6 + (i % 2 ? 12 : 0)); for (let i = 8; i >= 0; i--) g.lineTo(-58 + i * 14.5, y + 10 + o + (i % 2 ? -10 : 0)); g.closePath(); g.fillStyle = p.open > .2 ? '#e5263a' : '#ffe066'; g.fill(); g.stroke(); g.restore(); },
+    body(g, p){ const sway = Math.sin(p.now * 3) * 9;
+      g.beginPath(); g.moveTo(-78, -196); g.lineTo(78, -196); g.lineTo(92, -40); for (let i = 0; i <= 8; i++) g.lineTo(92 - i * 23 + sway * (i % 2 ? 1 : -.4), i % 2 ? 8 : -36); g.lineTo(-92, -40); g.closePath(); g.fillStyle = '#ff6a00'; g.fill(); g.save(); g.clip(); g.fillStyle = '#241a22'; for (let y = -176; y < 10; y += 44) g.fillRect(-120, y, 240, 20); g.restore(); pen(g, 6); g.stroke();
+      for (let i = 0; i < 7; i++) { g.save(); g.translate(-66 + i * 22, -168 + i * 17); g.rotate(.65); pen(g, 11); g.beginPath(); g.ellipse(0, 0, 14, 8, 0, 0, TAU); g.stroke(); g.lineWidth = 5; g.strokeStyle = '#c9ced6'; g.stroke(); g.restore(); }
+      const arm = (s, x, y) => { limb(g, [s * 72, -182, s * 128, -150, x, y], 24, '#241a22'); if (s > 0) { g.save(); g.translate(x, y); g.rotate(.35 + p.ay * .01); rr(g, -12, -130, 24, 150, 3, '#ffd98a', 5); g.strokeStyle = INK; g.lineWidth = 3; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(-10, -118 + i * 14); g.lineTo(i % 2 ? -3 : 3, -118 + i * 14); g.stroke(); } g.restore(); } for (let i = -1; i < 2; i++) limb(g, [x, y, x + s * 22, y + i * 14 - 6], 7, '#ff6a00'); };
+      arm(-1, -134 - p.ax, -130 + p.ay * 2.4); g.save(); g.translate(0, -266); g.rotate(p.hr || 0); this.head(g, p); g.restore(); arm(1, 132 + p.ax, -140 + p.ay * 2.4); } }
 };
 const DIR = [[-1, 0], [0, 1], [0, -1], [1, 0]];
 function mkActor(id, x, y, sc, flip){ return { id, x, y, sc, flip, lx:0, ly:0, sq:0, open:0, ax:0, ay:0, dx:0, until:-9, lane:-1, miss:0, hop:0, blinkT:2 }; }
@@ -315,8 +341,8 @@ const rankOf = (acc, miss) => acc >= .999 ? 'S+' : acc >= .95 ? 'S' : acc >= .9 
 
 window.makeSNM = function(host){
   const root = host.root;
-  root.innerHTML = '<canvas id="snmC"></canvas><div id="snmUI"></div><button id="snmPause" class="hide" aria-label="Pause">❚❚</button>';
-  const cv = root.querySelector('#snmC'), g = cv.getContext('2d'), ui = root.querySelector('#snmUI'), pauseBtn = root.querySelector('#snmPause');
+  root.innerHTML = '<canvas id="snmC"></canvas><div id="snmUI"></div><button id="snmPause" class="hide" aria-label="Pause">❚❚</button><button id="snmAhh" class="hide" aria-pressed="false">ahhh</button>';
+  const cv = root.querySelector('#snmC'), g = cv.getContext('2d'), ui = root.querySelector('#snmUI'), pauseBtn = root.querySelector('#snmPause'), ahh = root.querySelector('#snmAhh');
   const touch = matchMedia('(pointer:coarse)').matches;
   const opts = Object.assign({ pad:touch, keys:['KeyA','KeyS','KeyW','KeyD'], down:false, mid:false, ghost:true, flash:true, bot:false, speed:1, offset:0, vol:.8, diff:'n' }, host.load('snmOpts', {}));
   if (!Array.isArray(opts.keys) || opts.keys.length !== 4) opts.keys = ['KeyA','KeyS','KeyW','KeyD'];
@@ -345,9 +371,13 @@ window.makeSNM = function(host){
     P = { song, diff, story, beat, notes, lanes:[0,1,2,3].map(l => notes.filter(n => n.who === 1 && n.lane === l)), opp:notes.filter(n => n.who === 0), oi:0, pos:-beat * 5, hp:1, showHp:1, score:0, combo:0, best:0, cnt:[0,0,0,0], miss:0, earned:0, total:0, holds:[null,null,null,null], glow:[0,0,0,0,0,0,0,0], pops:[], sparks:[], lastBeat:-99, paused:false, over:false, bot:opts.bot, counted:-1, flash:0 };
     P.speed = song.sp * (diff === 'e' ? .85 : diff === 'h' ? 1.2 : 1) * opts.speed;
     setActors(song.opp, song.id === 'warmup'); cam.x = 0; down.fill(0);
-    startMusic(song, beat * 5, false); show('', ''); pauseBtn.classList.remove('hide'); document.activeElement && document.activeElement.blur && document.activeElement.blur();
+    startMusic(song, beat * 5, false); show('', ''); pauseBtn.classList.remove('hide'); ahh.classList.toggle('hide', !(song.doom && host.owner && host.owner())); setGod(false); document.activeElement && document.activeElement.blur && document.activeElement.blur();
   }
-  function setActors(opp, solo){ actors = { opp:mkActor(opp, -330, FLOOR + 10, opp === 'monday' ? 1.05 : 1.15, false), me:mkActor('croak', 330, FLOOR + 10, 1.15, true), gf:solo ? null : mkActor('lily', 0, FLOOR - 146, .82, false) }; }
+  // the owner's secret "ahhh" button (only on DETENTION MONDAY): you can't lose while it's on
+  function setGod(v){ P.god = v; if (v) { P.used = 1; P.hp = 2; } ahh.setAttribute('aria-pressed', v); ahh.textContent = v ? 'AHHHH!!' : 'ahhh'; ahhPos(); }
+  function ahhPos(){ ahh.style.bottom = Math.round((padH() + (tall ? 165 : 0)) / H * root.clientHeight) + 10 + 'px'; }   // sits just above the big buttons
+  ahh.onclick = () => { ahh.blur(); if (!P || P.over || P.paused || !P.song.doom || !host.owner()) return; setGod(!P.god); if (P.god) { const v = ac.createGain(); v.gain.value = opts.vol * .7; v.connect(ac.destination); voice(ac, v, ac.currentTime + .01, 76, .9, 'croak', 2); setTimeout(() => v.disconnect(), 1500); } };
+  function setActors(opp, solo){ actors = { opp:mkActor(opp, -330, FLOOR + 10, opp === 'monday' ? 1.05 : opp === 'detention' ? 1.12 : 1.15, false), me:mkActor('croak', 330, FLOOR + 10, 1.15, true), gf:solo ? null : mkActor('lily', 0, FLOOR - 146, .82, false) }; }
   const songNow = () => P.pos + (performance.now() - lastF) / 1000;
   function judge(n, late){
     const d = Math.abs(late), j = JUDGE.findIndex(x => d <= x[0]), J = JUDGE[j < 0 ? 3 : j];
@@ -356,7 +386,7 @@ window.makeSNM = function(host){
     if (mus) mus.bus.me.gain.setTargetAtTime(.55, ac.currentTime, .005); actorSing(actors.me, n.lane, clock, n.len);
     if (n.len) P.holds[n.lane] = n; else n.done = 1; checkDead();
   }
-  function miss(lane, dmg = .075, ghost){ P.combo = 0; if (!ghost) { P.miss++; P.total++; } P.score = Math.max(0, P.score - 10); P.hp = Math.max(0, P.hp - dmg); if (mus) mus.bus.me.gain.setTargetAtTime(0, ac.currentTime, .005); actorSing(actors.me, lane, clock, .1, true); blip('miss'); P.pops.push({ t:0, txt:ghost ? 'OOPS' : 'MISS', col:'#c9ced6', combo:0 }); if (P.pops.length > 4) P.pops.shift(); checkDead(); }
+  function miss(lane, dmg = .075, ghost){ P.combo = 0; if (!ghost) { P.miss++; P.total++; } P.score = Math.max(0, P.score - 10); P.hp = Math.max(0, P.hp - dmg); if (mus) mus.bus.me.gain.setTargetAtTime(0, ac.currentTime, .005); actorSing(actors.me, lane, clock, .1, true); if (clock - (P.missT || -9) > .09) { P.missT = clock; blip('miss'); } P.pops.push({ t:0, txt:ghost ? 'OOPS' : 'MISS', col:'#c9ced6', combo:0 }); if (P.pops.length > 4) P.pops.shift(); checkDead(); }
   function spark(l){ for (let i = 0; i < 7; i++) { const a = Math.random() * TAU; P.sparks.push({ l, x:0, y:0, vx:Math.cos(a) * 260, vy:Math.sin(a) * 260, t:0 }); } if (P.sparks.length > 80) P.sparks.splice(0, 20); }
   function press(l, bot){
     if (!P || P.paused || P.over || down[l]) return; down[l] = 1; if (P.bot && !bot) return;
@@ -368,12 +398,14 @@ window.makeSNM = function(host){
   }
   function release(l){ if (!down[l]) return; down[l] = 0; if (!P || P.over) return; const n = P.holds[l]; if (!n || P.bot) return; P.holds[l] = null; n.done = 1;
     if (n.t + n.len - songNow() > .14) { n.drop = 1; P.combo = 0; P.hp = Math.max(0, P.hp - .04); if (mus) mus.bus.me.gain.setTargetAtTime(0, ac.currentTime, .01); checkDead(); } }
-  function checkDead(){ if (P && P.hp <= 0 && !P.over) { P.over = true; stopMusic(); pauseBtn.classList.add('hide'); blip('die'); P.deadT = clock; const at = P; setTimeout(() => { if (on && P === at) deadScreen(); }, 1100); } }
+  function checkDead(){ if (P && P.god) P.hp = 2; if (P && P.hp <= 0 && !P.over) { P.over = true; stopMusic(); pauseBtn.classList.add('hide'); blip('die'); P.deadT = clock; const at = P; setTimeout(() => { if (on && P === at) deadScreen(); }, 1100); } }
   function tickSong(dt){
     if (P.paused || P.over) return; const raw = rawPos(); P.pos += dt; const err = raw - P.pos; if (Math.abs(err) > .05) P.pos = raw; else P.pos += err * .12;
     const t = P.pos - opts.offset / 1000, b = Math.floor(P.pos / P.beat);
     if (b !== P.lastBeat) { P.lastBeat = b; cam.bump = b % 4 === 0 ? 1 : .35; if (b >= -4 && b < 0 && P.counted < b + 4) { P.counted = b + 4; blip(b === -1 ? 'go' : 'count'); P.count = { txt:['3', '2', '1', 'CROAK!'][b + 4], t:0 }; } }
     while (P.oi < P.opp.length && P.opp[P.oi].t <= P.pos) { const n = P.opp[P.oi++]; n.hit = n.done = 1; n.until = n.t + n.len; actorSing(actors.opp, n.lane, clock, n.len); P.glow[n.lane] = Math.max(.15, n.len); if (P.song.week === 3 && P.hp > .35) P.hp -= .008; }
+    if (P.song.doom && P.pos > 0) { const late = P.pos / mus.end - .8; P.hp = Math.max(0, P.hp - dt * (.06 + Math.max(0, late) * 16)); if (late > 0 && !P.bell) { P.bell = 1; P.count = { txt:'NO EXIT', t:0 }; } }   // the last bell: even perfect play drains out
+    if (P.god) P.hp = 2; else if (P.song.doom) { checkDead(); if (P.over) return; }
     for (let l = 0; l < 4; l++) {
       for (const n of P.lanes[l]) { if (n.t > t + .02) break; if (n.hit || n.done) continue;
         if (P.bot && !n.bad && n.t <= t) { down[l] = 0; press(l, true); if (!n.len) setTimeout(() => { if (P && P.bot && !P.holds[l]) down[l] = 0; }, 70); continue; }
@@ -384,16 +416,16 @@ window.makeSNM = function(host){
   }
   function finish(){
     const p = P; P.over = true; pauseBtn.classList.add('hide'); const acc = p.total ? p.earned / p.total : 0, sc = Math.round(p.score), key = p.song.id + '-' + p.diff, rank = rankOf(acc, p.miss); let isBest = false, unlocked = '';
-    if (!p.bot) { if (sc > (save.s[key] || 0)) { isBest = true; save.s[key] = sc; save.r[key] = rank + (p.miss || !p.total ? '' : ' FC'); } }
+    if (!p.bot && !p.used) { if (sc > (save.s[key] || 0)) { isBest = true; save.s[key] = sc; save.r[key] = rank + (p.miss || !p.total ? '' : ' FC'); } }
     if (p.story) { p.story.score += sc; p.story.miss += p.miss; p.story.i++; if (p.bot) p.story.bot = 1;
-      if (p.story.i >= p.story.w.songs.length && !p.story.bot && !save.w.includes(p.story.w.n)) { save.w.push(p.story.w.n); unlocked = p.story.w.n === 3 ? 'You beat Monday! There’s no school tomorrow. (Probably.)' : p.story.w.n === 0 ? '' : 'New week unlocked!'; } }
+      if (p.story.i >= p.story.w.songs.length && !p.story.bot && !save.w.includes(p.story.w.n)) { save.w.push(p.story.w.n); unlocked = p.story.w.n === 4 ? 'You left detention. That’s not supposed to happen.' : p.story.w.n === 3 ? 'There’s no school tomorrow! …Wait. Who’s that?' : p.story.w.n === 0 ? '' : 'New week unlocked!'; } }
     host.save('snm', save); if (!p.bot) host.result(save);
     setTimeout(() => { if (on && P === p) resultScreen(p, { acc, sc, rank, isBest, unlocked }); }, 900);
   }
   function pause(v){ if (!P || P.over || P.paused === v) return; P.paused = v; down.fill(0); if (v) { P.holds.forEach((n, i) => { if (n) { n.done = 1; P.holds[i] = null; } }); ac.suspend(); pauseScreen(); } else { show('', ''); ac.resume(); lastF = performance.now(); } }
 
   /* ---- drawing ---- */
-  function size(){ const w = root.clientWidth, hh = root.clientHeight; if (!w || !hh) return; const dpr = Math.min(devicePixelRatio || 1, touch ? 1.5 : 2); cv.width = Math.round(w * dpr); cv.height = Math.round(hh * dpr); const as = w / hh; tall = as < 1.15; if (tall) { W = 720; H = 720 / as; } else { H = 720; W = 720 * as; } }
+  function size(){ const w = root.clientWidth, hh = root.clientHeight; if (!w || !hh) return; const dpr = Math.min(devicePixelRatio || 1, touch ? 1.5 : 2); cv.width = Math.round(w * dpr); cv.height = Math.round(hh * dpr); const as = w / hh; tall = as < 1.15; if (tall) { W = 720; H = 720 / as; } else { H = 720; W = 720 * as; } ahhPos(); }
   const ro = new ResizeObserver(() => { if (on) size(); }); ro.observe(root);
   const mid = () => tall || opts.mid || touch;
   const laneX = (who, l) => { const gap = tall ? 150 : 112; if (mid()) return who ? W / 2 + (l - 1.5) * (tall ? 160 : 130) : -999; return who ? W - 70 - (3.5 - l) * gap : 70 + (l + .5) * gap; };
@@ -428,7 +460,7 @@ window.makeSNM = function(host){
     P.showHp += (P.hp - P.showHp) * Math.min(1, dt * 10); const bw = Math.min(620, W - 180), bx = (W - bw) / 2, by = dn ? 66 : H - 96, cut = bx + bw * (1 - P.showHp / 2);
     rr(g, bx - 4, by - 4, bw + 8, 26, 13, INK, 0); g.save(); g.beginPath(); if (g.roundRect) g.roundRect(bx, by, bw, 18, 9); else g.rect(bx, by, bw, 18); g.clip(); g.fillStyle = CH[P.song.opp].col; g.fillRect(bx, by, bw, 18); g.fillStyle = CH.croak.col; g.fillRect(cut, by, bx + bw - cut, 18); g.restore();
     const ib = 1 + cam.bump * .12; headIcon(g, P.song.opp, cut - 42, by + 10, .42 * ib, P.showHp > 1.6); headIcon(g, 'croak', cut + 42, by + 12, .42 * ib, P.showHp < .4, true);
-    const acc = P.total ? (P.earned / P.total * 100).toFixed(1) + '%' : '-'; label((P.bot ? 'BOT PLAY   ' : '') + 'Score ' + Math.round(P.score).toLocaleString() + '   Misses ' + P.miss + '   ' + acc, W / 2, by + 62, tall ? 24 : 21, '#fff');
+    const acc = P.total ? (P.earned / P.total * 100).toFixed(1) + '%' : '-'; label((P.god ? 'AHHH   ' : P.bot ? 'BOT PLAY   ' : '') + 'Score ' + Math.round(P.score).toLocaleString() + '   Misses ' + P.miss + '   ' + acc, W / 2, by + 62, tall ? 24 : 21, '#fff');
     // song progress
     const pr = Math.max(0, Math.min(1, t / (mus ? mus.end : 1))); rr(g, W / 2 - 150, dn ? H - 34 : 14, 300, 12, 6, '#000a', 0); g.fillStyle = '#fff'; g.fillRect(W / 2 - 148, dn ? H - 32 : 16, 296 * pr, 8); label(P.song.name, W / 2, dn ? H - 44 : 48, 18, '#fff');
     // judgement pop
@@ -459,11 +491,11 @@ window.makeSNM = function(host){
     const next = () => { if (i >= lines.length) return then(); const [w, t] = lines[i++]; actorSing(w === 'croak' ? actors.me : w === s.opp ? actors.opp : actors.gf || actors.opp, 3, clock, .7); show('talk', `<div class="say"><b style="background:${CH[w].col}">${NAMES[w]}</b><p>${t}</p><div>${btn('next', i >= lines.length ? 'Sing!' : 'Next', 'data-auto')}${btn('skip', 'Skip')}</div></div>`, storyScreen); }; talk.next = next; talk.then = then; next(); }
   function storyGo(){ const st = week, id = st.w.songs[st.i]; talk(id, () => play(id, st.diff, st)); }
   function pauseScreen(){ show('pause', `<h2>Paused</h2><p>${h(P.song.name)} · ${DIFFS.find(d => d[0] === P.diff)[1]}</p><nav>${btn('resume', 'Resume', 'data-auto')}${btn('retry', 'Restart song')}${btn('leave', 'Quit to menu')}</nav>`, () => pause(false)); }
-  function deadScreen(){ const s = P.song; show('dead', `<h2>${s.opp === 'monday' ? 'MONDAY WON' : 'YOU CROAKED'}</h2><p>${s.opp === 'monday' ? 'See you at 7 AM.' : 'Shake it off. You were ' + Math.round(Math.max(0, P.pos) / compose(s).end * 100) + '% through ' + h(s.name) + '.'}</p><nav>${btn('retry', 'Try again', 'data-auto')}${btn('leave', 'Quit to menu')}</nav>`, leave); }
+  function deadScreen(){ const s = P.song; show('dead', `<h2>${s.doom ? 'DETENTION. FOREVER.' : s.opp === 'monday' ? 'NO SCHOOL MONDAY WON' : 'YOU CROAKED'}</h2><p>${s.doom ? 'Told you. I M P O S S I B L E. You made it ' + Math.round(Math.max(0, P.pos) / compose(s).end * 100) + '% of the way.' : s.opp === 'monday' ? 'See you at 7 AM.' : 'Shake it off. You were ' + Math.round(Math.max(0, P.pos) / compose(s).end * 100) + '% through ' + h(s.name) + '.'}</p><nav>${btn('retry', 'Try again', 'data-auto')}${btn('leave', 'Quit to menu')}</nav>`, leave); }
   function leave(){ const st = P && P.story; ac && ac.resume(); toMenu(); st ? storyScreen() : freeScreen(); }
   let lastShare = '';
-  function resultScreen(p, r){ const more = p.story && p.story.i < p.story.w.songs.length, d = DIFFS.find(x => x[0] === p.diff)[1]; lastShare = `🎤 I got ${r.sc.toLocaleString()} (rank ${r.rank}${p.miss || !p.total ? '' : ', full combo'}) on ${p.song.name} [${d}] in Sunday Night Misery!`;
-    show('res', `<div class="rank r${r.rank[0]}">${r.rank}</div><h2>${p.story && !more ? h(p.story.w.name) + ' beaten!' : h(p.song.name)}</h2><p>${d}${p.miss || !p.total ? '' : ' · FULL COMBO'}${r.isBest ? ' · New best!' : ''}${p.bot ? ' · Bot play, not saved' : ''}</p><p class="big">${r.sc.toLocaleString()}</p>${p.story && !more ? `<p>Week total <b>${p.story.score.toLocaleString()}</b></p>` : ''}${r.unlocked ? `<p class="unl">${r.unlocked}</p>` : ''}<dl>${JUDGE.map((j, i) => `<div style="--c:${j[4]}"><dt>${j[1]}</dt><dd>${p.cnt[i]}</dd></div>`).join('')}<div style="--c:#c9ced6"><dt>MISS</dt><dd>${p.miss}</dd></div></dl><p>Accuracy ${(r.acc * 100).toFixed(1)}% · Best combo ${p.best}</p><nav>${more ? btn('nextsong', 'Next song', 'data-auto') : btn('leave', 'Continue', 'data-auto')}${btn('retry', 'Play again')}${host.share && !p.bot ? btn('share', 'Share in chat') : ''}</nav>`, leave); }
+  function resultScreen(p, r){ const more = p.story && p.story.i < p.story.w.songs.length, d = DIFFS.find(x => x[0] === p.diff)[1]; lastShare = `🎤 I got ${r.sc.toLocaleString()} (rank ${r.rank}${p.miss || !p.total ? '' : ', full combo'}) on ${p.song.name} [${d}] in Sunday Night Misery${p.used ? ' (with the secret ahhh button)' : ''}!`;
+    show('res', `<div class="rank r${r.rank[0]}">${r.rank}</div><h2>${p.story && !more ? h(p.story.w.name) + ' beaten!' : h(p.song.name)}</h2><p>${d}${p.miss || !p.total ? '' : ' · FULL COMBO'}${r.isBest ? ' · New best!' : ''}${p.bot ? ' · Bot play, not saved' : p.used ? ' · AHHH mode, score not saved' : ''}</p><p class="big">${r.sc.toLocaleString()}</p>${p.story && !more ? `<p>Week total <b>${p.story.score.toLocaleString()}</b></p>` : ''}${r.unlocked ? `<p class="unl">${r.unlocked}</p>` : ''}<dl>${JUDGE.map((j, i) => `<div style="--c:${j[4]}"><dt>${j[1]}</dt><dd>${p.cnt[i]}</dd></div>`).join('')}<div style="--c:#c9ced6"><dt>MISS</dt><dd>${p.miss}</dd></div></dl><p>Accuracy ${(r.acc * 100).toFixed(1)}% · Best combo ${p.best}</p><nav>${more ? btn('nextsong', 'Next song', 'data-auto') : btn('leave', 'Continue', 'data-auto')}${btn('retry', 'Play again')}${host.share && !p.bot ? btn('share', 'Share in chat') : ''}</nav>`, leave); }
 
   ui.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const a = b.dataset.a, v = b.dataset.v; audio(); blip(a === 'diff' || a === 'pick' || a === 'tog' ? 'move' : 'ok');
     if (a === 'story') storyScreen(); if (a === 'free') freeScreen(); if (a === 'opts') optScreen(); if (a === 'how') howScreen(); if (a === 'quit') host.exit(); if (a === 'back' && back) back();
@@ -497,7 +529,7 @@ window.makeSNM = function(host){
   return {
     open(){ if (on) return; on = true; save = Object.assign({ s:{}, r:{}, w:[] }, host.load('snm', {})); size(); lastF = performance.now(); toMenu(); titleScreen(); raf = requestAnimationFrame(frame); },
     close(){ on = false; cancelAnimationFrame(raf); stopMusic(); P = null; fingers.clear(); down.fill(0); if (ac) ac.suspend(); },
-    _t:{ SONGS, WEEKS, chart, compose, score, buses, state:() => P && { pos:P.pos, hp:P.hp, score:P.score, miss:P.miss, combo:P.combo, cnt:P.cnt, over:P.over, paused:P.paused, end:mus && mus.end, raw:rawPos() }, press, release, notes:() => P && P.notes, opts, play, skip:s => { mus.t0 -= s; }, screen:() => screen }
+    _t:{ SONGS, WEEKS, chart, compose, score, buses, state:() => P && { pos:P.pos, hp:P.hp, score:P.score, miss:P.miss, combo:P.combo, cnt:P.cnt, god:P.god, over:P.over, paused:P.paused, end:mus && mus.end, raw:rawPos() }, press, release, notes:() => P && P.notes, opts, play, skip:s => { mus.t0 -= s; }, screen:() => screen }
   };
 };
 window.SNM_SONGS = SONGS.map(s => ({ id:s.id, name:s.name }));
