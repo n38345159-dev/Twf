@@ -579,23 +579,38 @@ html{overflow:hidden}
 <script src="vendor/nostr.bundle.js?v=2.26.1"></script>
 <script src="vendor/pq.min.js?v=0.8.0"></script>
 <script src="web-backend.js?v=3.4.0"></script>
-<script src="snm.js?v=4.0.1"></script>
-<script src="arcade.js?v=4.0.1"></script>
-<script src="pond.js?v=4.0.1"></script>
-<script src="tides.js?v=4.0.1"></script>
-<script src="hop.js?v=4.0.1"></script>
+<script src="snm.js?v=4.0.2"></script>
+<script src="arcade.js?v=4.0.2"></script>
+<script src="pond.js?v=4.0.2"></script>
+<script src="tides.js?v=4.0.2"></script>
+<script src="hop.js?v=4.0.2"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem('twf:'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('twf:'+k,JSON.stringify(v))}catch(e){}}};
-const VERSION='4.0.1';
-/* no zooming while playing (iPhones ignore the page's own zoom limit) */
-(()=>{const vv=window.visualViewport,zoomed=()=>!!vv&&vv.scale>1.03,play=e=>!zoomed()&&e.target.closest&&e.target.closest('#game,#snm,#arc'),stop=e=>{if(play(e)&&e.cancelable)e.preventDefault()};
-  for(const t of ['gesturestart','gesturechange','dblclick'])document.addEventListener(t,stop,{passive:false});
-  document.addEventListener('touchmove',e=>{if(e.touches.length>1)stop(e)},{passive:false});
-  let lastUp=0;document.addEventListener('touchend',e=>{const n=Date.now(),fast=n-lastUp<400;lastUp=n;if(fast&&(e.target.closest('[data-b],#jump')||!e.target.closest('button,a,input,label,select,textarea,[role=button]')))stop(e)},{passive:false});
-  if(vv){const f=()=>document.documentElement.classList.toggle('zoomed',zoomed());vv.addEventListener('resize',f);f()}})();
+const VERSION='4.0.2';
+/* No tap zooming. Phones can ignore the page's "don't zoom" rules, so the page takes the taps itself: the phone's own tap
+   (and its double-tap zoom) is cancelled, and a normal click is sent to the button instead. */
+(()=>{const vv=window.visualViewport,GAME='#game,#snm,#arc',NATIVE='input,select,textarea,label,a,video,audio,iframe,summary,[contenteditable]',downs=new Map();let lastEnd=0,lastFix=0;
+  const zoomed=()=>!!vv&&vv.scale>1.03,gameOf=t=>t&&t.closest&&t.closest(GAME),native=t=>!t.closest||!!t.closest(NATIVE);
+  const scrolls=(t,g)=>{for(let e=t;e&&e!==g;e=e.parentElement){if(e.scrollHeight>e.clientHeight+1||e.scrollWidth>e.clientWidth+1){const c=getComputedStyle(e);if(/auto|scroll/.test(c.overflowY+c.overflowX))return true}}return false};
+  // if the page got zoomed anyway, put it back while a game is open
+  const meta=document.querySelector('meta[name=viewport]');let flip=0;
+  const unzoom=()=>{const open=document.querySelector('#game:not(.hide),#snm:not(.hide),#arc:not(.hide)');if(!open||!zoomed()||downs.size||Date.now()-lastFix<700)return;lastFix=Date.now();flip^=1;meta.content='width=device-width,initial-scale=1,minimum-scale=1,maximum-scale='+(flip?'1.0001':'1')+',user-scalable=no'};
+  document.addEventListener('touchstart',e=>{for(const t of e.changedTouches)downs.set(t.identifier,{x:t.clientX,y:t.clientY,el:e.target,at:Date.now(),moved:false});
+    const g=gameOf(e.target);if(!g||native(e.target))return;const a=document.activeElement;if(a&&a!==document.body&&a.matches('input,textarea')&&g.contains(a))a.blur();
+    if(e.cancelable&&!scrolls(e.target,g))e.preventDefault()},{passive:false,capture:true});
+  document.addEventListener('touchmove',e=>{for(const t of e.changedTouches){const d=downs.get(t.identifier);if(d&&Math.hypot(t.clientX-d.x,t.clientY-d.y)>12)d.moved=true}if(e.touches.length>1&&e.cancelable&&gameOf(e.target)&&!zoomed())e.preventDefault()},{passive:false,capture:true});
+  document.addEventListener('touchend',e=>{const now=Date.now(),fast=now-lastEnd<450;lastEnd=now;const g=gameOf(e.target);
+    for(const t of e.changedTouches){const d=downs.get(t.identifier);downs.delete(t.identifier);if(!d||native(d.el)||!(g||fast)||!e.cancelable)continue;
+      e.preventDefault();if(d.moved||d.el.closest(':disabled')||(now-d.at>700&&!g)||!d.el.isConnected)continue;
+      const hit=document.elementFromPoint(t.clientX,t.clientY);if(!hit||!(d.el===hit||d.el.contains(hit)||hit.contains(d.el)))continue;
+      const o={bubbles:true,cancelable:true,view:window,clientX:t.clientX,clientY:t.clientY,detail:1};for(const k of ['mousedown','mouseup'])d.el.dispatchEvent(new MouseEvent(k,o));if(d.el.isConnected)d.el.dispatchEvent(new MouseEvent('click',o))}
+    setTimeout(unzoom,250)},{passive:false,capture:true});
+  document.addEventListener('touchcancel',e=>{for(const t of e.changedTouches)downs.delete(t.identifier)},{capture:true});
+  for(const t of ['gesturestart','gesturechange','dblclick'])document.addEventListener(t,e=>{if(gameOf(e.target)&&!zoomed()&&e.cancelable)e.preventDefault()},{passive:false});
+  if(vv){const f=()=>{document.documentElement.classList.toggle('zoomed',zoomed());setTimeout(unzoom,300)};vv.addEventListener('resize',f);f()}setInterval(unzoom,1000)})();
 const THEMES=[['dark','🌙 Dark'],['light','☀️ Light'],['system','💻 Match device']];
 function applyTheme(t){t=t||LS.get('theme','dark');if(t==='system')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=t}
 applyTheme();
